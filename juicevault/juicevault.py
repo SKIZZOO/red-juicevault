@@ -5,6 +5,7 @@ import random
 import re
 import shutil
 import tempfile
+from .network_safety import public_session, validate_media_url, MAX_MEDIA_BYTES, MEDIA_TIMEOUT_SECONDS
 import time
 import warnings
 from urllib.parse import quote
@@ -89,6 +90,7 @@ class JuiceVault(commands.Cog):
         self.manual_queues = {}
         self.current = {}
         self.current_files = {}
+        self.current_file_keys = {}
         self._last_played_files = {}
         self._last_played_tracks = {}
         self._last_positions = {}
@@ -274,7 +276,7 @@ class JuiceVault(commands.Cog):
 
     async def _ensure_session(self):
         if self.session is None or self.session.closed:
-            self.session = aiohttp.ClientSession(
+            self.session = public_session(
                 headers={"User-Agent": "Red-JuiceVault/1.2"},
                 timeout=aiohttp.ClientTimeout(total=30),
             )
@@ -732,7 +734,8 @@ class JuiceVault(commands.Cog):
                     pass
 
         await self._ensure_session()
-        timeout = aiohttp.ClientTimeout(total=None, sock_connect=15, sock_read=30)
+        validate_media_url(url)
+        timeout = aiohttp.ClientTimeout(total=MEDIA_TIMEOUT_SECONDS, sock_connect=15, sock_read=30)
         suffix = os.path.splitext(str(track.get("file_name") or ".mp3"))[1] or ".mp3"
         if suffix.lower() not in self.AUDIO_EXTENSIONS:
             suffix = ".mp3"
@@ -741,15 +744,21 @@ class JuiceVault(commands.Cog):
         try:
             async with self.session.get(url, timeout=timeout) as response:
                 if response.status != 200:
-                    body = await response.text(errors="ignore")
+                    body = (await response.content.read(512)).decode(errors="replace")
                     raise RuntimeError(f"JuiceVault stream HTTP {response.status}: {body[:200]}")
+                if response.content_length and response.content_length > MAX_MEDIA_BYTES:
+                    raise RuntimeError("Audio exceeds the 128 MiB limit")
+                downloaded = 0
                 chunk_size = getattr(self, "DOWNLOAD_CHUNK_SIZE", 256 * 1024)
                 async for chunk in response.content.iter_chunked(chunk_size):
                     if chunk:
+                        downloaded += len(chunk)
+                        if downloaded > MAX_MEDIA_BYTES:
+                            raise RuntimeError("Audio exceeds the 128 MiB limit")
                         handle.write(chunk)
             handle.close()
             return path
-        except Exception:
+        except (Exception, asyncio.CancelledError):
             try:
                 handle.close()
             except OSError:
@@ -1116,6 +1125,7 @@ class JuiceVault(commands.Cog):
                     nonlocal local_path, log_file, start_offset
                     local_path = await self._download_track(track)
                     self.current_files[gid] = local_path
+                    self.current_file_keys[gid] = str(track.get("id") or track.get("title") or "")
                     log_file = tempfile.NamedTemporaryFile(mode="w+b", suffix=".juicevault-ffmpeg.log", delete=False)
 
                     def after(error):
@@ -2453,6 +2463,7 @@ class JuiceVault(commands.Cog):
         await ctx.send("\n".join(lines))
 
     @jv.group(name="remote", aliases=["web", "phone"], invoke_without_command=True)
+    @commands.is_owner()
     async def remote(self, ctx):
         """View your mobile phone web remote link and scannable QR code."""
         if getattr(self, "web_remote", None):
@@ -2461,6 +2472,7 @@ class JuiceVault(commands.Cog):
             await ctx.send("JuiceVault Web Remote is not loaded.")
 
     @remote.command(name="port")
+    @commands.is_owner()
     async def remote_port(self, ctx, port: int):
         """Change the web remote server port (default: 8088)."""
         if not (1 <= port <= 65535):
@@ -2474,20 +2486,26 @@ class JuiceVault(commands.Cog):
             await ctx.send("JuiceVault Web Remote is not loaded.")
 
     @remote.command(name="token")
+    @commands.is_owner()
     async def remote_token(self, ctx, *, new_token: str = None):
         """View or regenerate the secret auth token for mobile pairing."""
         if getattr(self, "web_remote", None):
             if new_token:
                 clean = new_token.strip()
+                if not re.fullmatch(r"[A-Za-z0-9_-]{24,256}", clean):
+                    await ctx.send("Use a random token of 24-256 letters, digits, underscores or hyphens.")
+                    return
                 await self.web_remote.config.token.set(clean)
-                await ctx.send(f"✅ Auth token updated to `{clean}`.")
+                await self.web_remote.revoke_clients()
+                await ctx.author.send("Remote token updated. Pair your devices again with jv remote.")
             else:
                 token = await self.web_remote.config.token()
-                await ctx.send(f"🔑 Current secret auth token: ||`{token}`||")
+                await ctx.author.send(f"Remote auth token: `{token}`")
         else:
             await ctx.send("JuiceVault Web Remote is not loaded.")
 
     @remote.command(name="url")
+    @commands.is_owner()
     async def remote_url(self, ctx, *, custom_url: str = None):
         """Set a custom public domain or tunnel URL (e.g. https://juice.example.com)."""
         if getattr(self, "web_remote", None):
@@ -2502,6 +2520,7 @@ class JuiceVault(commands.Cog):
             await ctx.send("JuiceVault Web Remote is not loaded.")
 
     @remote.command(name="tunnel")
+    @commands.is_owner()
     async def remote_tunnel(self, ctx, action: str = "start", *, token: str = None):
         """Spawn or connect Cloudflare Tunnel for free HTTPS with trusted SSL.
         
@@ -2549,6 +2568,7 @@ class JuiceVault(commands.Cog):
                 await ctx.send(f"❌ Failed to start Cloudflare tunnel: `{exc}`")
 
     @remote.command(name="https")
+    @commands.is_owner()
     async def remote_https(self, ctx, state: str = "on"):
         """Enable or disable direct HTTPS using an auto-generated self-signed SSL certificate.
         
@@ -2587,6 +2607,7 @@ class JuiceVault(commands.Cog):
         await self.web_remote.send_remote_embed(ctx)
 
     @remote.command(name="ssl")
+    @commands.is_owner()
     async def remote_ssl(self, ctx, cert_path: str = None, key_path: str = None):
         """Configure custom SSL certificate for direct HTTPS, or pass 'clear' to disable."""
         if getattr(self, "web_remote", None):
@@ -2623,6 +2644,7 @@ class JuiceVault(commands.Cog):
             await ctx.send("JuiceVault Web Remote is not loaded.")
 
     @remote.command(name="restart")
+    @commands.is_owner()
     async def remote_restart(self, ctx):
         """Restart the web remote server."""
         if getattr(self, "web_remote", None):
@@ -2632,6 +2654,7 @@ class JuiceVault(commands.Cog):
             await ctx.send("JuiceVault Web Remote is not loaded.")
 
     @remote.command(name="toggle")
+    @commands.is_owner()
     async def remote_toggle(self, ctx):
         """Enable or disable the web remote server."""
         if getattr(self, "web_remote", None):

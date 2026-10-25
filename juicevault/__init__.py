@@ -7,6 +7,8 @@ warnings.filterwarnings("ignore", category=DeprecationWarning, module=r".*speech
 warnings.filterwarnings("ignore", message=r".*aifc.*", category=DeprecationWarning)
 
 _submodules = [
+    "network_safety",
+    "web_assets",
     "soundboard",
     "juicevault",
     "juicevault_ui",
@@ -17,7 +19,6 @@ _submodules = [
     "voice_recognition",
     "external_search_patch",
     "web_remote",
-    "web_assets",
 ]
 for _mod in _submodules:
     _full = f"{__package__}.{_mod}" if __package__ else _mod

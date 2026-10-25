@@ -1,9 +1,11 @@
+from .network_safety import validate_external_url, MAX_MEDIA_BYTES, MEDIA_TIMEOUT_SECONDS
 import asyncio
 import json
 import os
 import re
 import shutil
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 
@@ -217,6 +219,8 @@ def _extract_search(query, skip_sources=(), max_playlist_items=250):
             query = f"https://{query}"
 
     is_url = query.startswith(("http://", "https://"))
+    if is_url:
+        validate_external_url(query)
 
     # Canonicalize YouTube playlist URLs so yt-dlp uses YoutubeTab extractor
     target_query = query
@@ -239,6 +243,10 @@ def _extract_search(query, skip_sources=(), max_playlist_items=250):
 
     cookiefile = _find_youtube_cookiefile()
     opts = {
+        "allowed_extractors": ["youtube.*", "soundcloud.*", "bandcamp.*"],
+        "socket_timeout": 15,
+        "retries": 2,
+        "extractor_retries": 2,
         "quiet": True,
         "no_warnings": True,
         "logger": _SilentYTDLPLogger(),
@@ -373,8 +381,22 @@ def _clean_track_query(info):
 
 
 def _download_with_ytdlp(url, tempdir):
+    validate_external_url(url)
+    deadline = time.monotonic() + MEDIA_TIMEOUT_SECONDS
+
+    def check_budget(progress=None):
+        if time.monotonic() >= deadline:
+            raise RuntimeError("External audio download timed out")
+        downloaded = (progress or {}).get("downloaded_bytes") or 0
+        disk_bytes = sum(os.path.getsize(os.path.join(tempdir, name))
+                         for name in os.listdir(tempdir)
+                         if os.path.isfile(os.path.join(tempdir, name)))
+        if max(downloaded, disk_bytes) > MAX_MEDIA_BYTES:
+            raise RuntimeError("External audio exceeds the 128 MiB limit")
+
     outtmpl = os.path.join(tempdir, "%(id)s.%(ext)s")
     base = {
+        "allowed_extractors": ["youtube.*", "soundcloud.*", "bandcamp.*"],
         "quiet": True,
         "no_warnings": True,
         "logger": _SilentYTDLPLogger(),
@@ -382,6 +404,13 @@ def _download_with_ytdlp(url, tempdir):
         "format": "bestaudio/best",
         "outtmpl": outtmpl,
         "restrictfilenames": True,
+        "max_filesize": MAX_MEDIA_BYTES,
+        "progress_hooks": [check_budget],
+        "socket_timeout": 15,
+        "retries": 2,
+        "fragment_retries": 2,
+        "hls_prefer_native": True,
+        "enable_file_urls": False,
         "overwrites": True,
         "http_headers": {
             "Accept-Language": "en-US,en;q=0.9",
@@ -469,10 +498,12 @@ def _download_with_ytdlp(url, tempdir):
 
     last_error = None
     for opts in attempts:
+        check_budget()
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 downloaded = ydl.extract_info(url, download=True)
                 prepared = ydl.prepare_filename(downloaded)
+            check_budget()
             if os.path.isfile(prepared):
                 return prepared
             files = [os.path.join(tempdir, name) for name in os.listdir(tempdir)]

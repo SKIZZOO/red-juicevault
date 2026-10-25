@@ -174,8 +174,26 @@ Default command prefix: `[p]` (e.g. `!jv` or `4jv`)
 ```
 
 ### Web Remote & Network Tunneling
+
+All commands in this group and the Remote panel button require the bot owner.
+The controller token grants access to every guild served by this bot; keep it private.
+Pairing links and token displays are delivered by direct message. The first load after
+the security update rotates the old token once and requires pairing again. QR generation
+through third-party services has been removed.
+
+Account login uses a separate credential from remote pairing. Personal web favorites
+require a verified JuiceVault account; anonymous favorites are shared. Previously mirrored
+shared favorites remain stored. Media downloads accept public HTTP(S) destinations only,
+use a 128 MiB limit, and direct audio downloads have a three-minute deadline.
+
+The refreshed remote supports desktop, tablet and phone layouts. Listen Together uses
+round-trip clock calibration and gradual drift correction, including correct pause and
+speed-effect timing. Live Discord/device latency still needs verification on your setup.
+See [the refresh and security notes](audit/REMOTE_REFRESH.md) for validation and the
+remaining aiohttp runtime advisories; this cog does not override Red's pinned packages.
+
 ```text
-[p]jv remote                             Display remote URL, authentication token, and QR code
+[p]jv remote                             Privately receive the remote URL and token
 [p]jv remote url <https://domain>        Bind custom domain address (e.g. https://remote.juicevault.space)
 [p]jv remote tunnel token <token>        Start persistent Cloudflare Named Tunnel via token
 [p]jv remote tunnel                      Spin up free 1-click Cloudflare Quick Tunnel (*.trycloudflare.com)

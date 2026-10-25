@@ -27,6 +27,8 @@ import discord
 from redbot.core import Config, commands
 from redbot.core.data_manager import cog_data_path
 
+from .network_safety import public_session, validate_media_url, validate_external_url
+
 from .web_assets import (
     HTML_INDEX,
     MANIFEST_JSON,
@@ -78,6 +80,7 @@ class JuiceVaultWebRemote:
             ssl_cert=None,
             ssl_key=None,
             require_auth=True,
+            security_version=0,
             total_views=1240,
             all_time_stats={"tracks_played": 348, "listening_seconds": 126400, "remote_actions": 680},
             daily_history={},
@@ -133,9 +136,12 @@ class JuiceVaultWebRemote:
         """Ensure persistent auth token is set, then start the web server if enabled.
         Also clears any stale Cloudflare tunnel URL left over from a previous run."""
         token = await self.config.token()
-        if not token:
-            token = secrets.token_urlsafe(12)
+        if not token or await self.config.security_version() < 1:
+            token = secrets.token_urlsafe(32)
             await self.config.token.set(token)
+            await self.config.security_version.set(1)
+
+        await self.config.require_auth.set(True)
 
         # Load and synchronize persistent telemetry, favorites and runtime stats
         today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
@@ -1005,23 +1011,54 @@ class JuiceVaultWebRemote:
             response = await handler(request)
         response.headers["Access-Control-Allow-Origin"] = "*"
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS, PUT, DELETE"
-        response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-JuiceVault-Token, X-Guild-ID, Range, Cache-Control, Pragma, Accept"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-JuiceVault-Token, X-JuiceVault-Account-Token, X-Guild-ID, Range, Cache-Control, Pragma, Accept"
         response.headers["Access-Control-Expose-Headers"] = "Content-Range, Content-Length, Accept-Ranges, Content-Type, X-Guild-ID"
         response.headers["Access-Control-Max-Age"] = "86400"
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         response.headers["Server"] = "JuiceVault-Edge"
         return response
+
+    async def revoke_clients(self):
+        for ws in list(self.ws_clients):
+            await ws.close(code=1008, message=b"Credentials changed; reconnect")
+        self.ws_clients.clear()
+
+    async def _favorite_owner(self, request):
+        account_token = request.headers.get("X-JuiceVault-Account-Token", "").strip()
+        if not account_token:
+            return "default"
+        try:
+            async with public_session() as session:
+                async with session.get(
+                    "https://api.juicevault.xyz/user/auth/me",
+                    headers={"Authorization": f"Bearer {account_token}"},
+                    timeout=aiohttp.ClientTimeout(total=10), allow_redirects=False,
+                ) as response:
+                    if response.status != 200:
+                        raise web.HTTPUnauthorized(text="Account authentication required")
+                    raw = await response.json()
+                    user = raw.get("data") or raw
+                    username = str(user.get("username") or "").strip().lower()
+                    if not username or username == "default":
+                        raise web.HTTPUnauthorized(text="Invalid account identity")
+                    return username
+        except web.HTTPException:
+            raise
+        except Exception:
+            raise web.HTTPServiceUnavailable(text="Account verification unavailable")
 
     async def _authenticate(self, request):
         """Check if the request has a valid token."""
         require_auth = await self.config.require_auth()
         if not require_auth:
-            return True
+            return False
 
         expected_token = await self.config.token()
-        if not expected_token:
-            return True
+        if not expected_token or not str(expected_token).strip():
+            return False
 
         # Check query param
         token = request.query.get("token")
@@ -1035,7 +1072,7 @@ class JuiceVaultWebRemote:
         if not token:
             token = request.headers.get("X-JuiceVault-Token", "").strip()
 
-        if token and secrets.compare_digest(str(token), str(expected_token)):
+        if token and secrets.compare_digest(str(token).encode("utf-8"), str(expected_token).encode("utf-8")):
             return True
         return False
 
@@ -1053,6 +1090,7 @@ class JuiceVaultWebRemote:
                     return guild
             except (ValueError, TypeError):
                 pass
+            return None
 
         # Check for actively playing guild across voice clients or running player tasks
         active_playing_guild = None
@@ -1080,17 +1118,11 @@ class JuiceVaultWebRemote:
                 try:
                     guild = self.bot.get_guild(int(req_gid))
                     if guild:
-                        # If the requested guild is active OR no other guild is active, stick to requested guild
-                        if (active_playing_guild is None or
-                            guild.id == active_playing_guild.id or
-                            (guild.voice_client and (guild.voice_client.is_playing() or guild.voice_client.is_paused()))):
-                            return guild
-                        # If requested guild is idle but another guild is actively playing, auto-latch to active guild
-                        if active_playing_guild:
-                            return active_playing_guild
                         return guild
+                    return None
                 except (ValueError, TypeError):
                     pass
+                return None
 
         # 3. Fallback: Return actively playing guild if available
         if active_playing_guild:
@@ -1130,6 +1162,7 @@ class JuiceVaultWebRemote:
         position_sec = 0.0
         eff = str(main.effects.get(gid, "none")).lower()
         effect_speed = 1.22 if "night" in eff else (0.86 if "slow" in eff else 1.0)
+        sampled_at = time.time()
         is_skipping = bool(gid in getattr(main, "skip_events", {}) and main.skip_events[gid].is_set())
         if is_skipping:
             position_sec = 0.0
@@ -1181,7 +1214,7 @@ class JuiceVaultWebRemote:
             "is_running": is_running,
             "is_playing": is_playing,
             "is_paused": is_paused,
-            "server_timestamp": time.time(),
+            "server_timestamp": sampled_at,
             "track": track_dict,
             "category": category,
             "category_label": category_label(category),
@@ -1292,7 +1325,7 @@ class JuiceVaultWebRemote:
         if not await self._authenticate(request):
             return web.Response(status=401, text="Unauthorized")
 
-        ws = web.WebSocketResponse(heartbeat=15.0)
+        ws = web.WebSocketResponse(heartbeat=15.0, max_msg_size=64 * 1024, compress=False)
         await ws.prepare(request)
 
         guild = self._resolve_guild(request)
@@ -1305,12 +1338,15 @@ class JuiceVaultWebRemote:
 
         try:
             async for msg in ws:
+                if not await self._authenticate(request):
+                    await ws.close(code=1008, message=b"Credentials changed; reconnect")
+                    break
                 if msg.type == web.WSMsgType.TEXT:
                     try:
                         data = json.loads(msg.data)
                         action_name = data.get("action") or data.get("type")
                         if action_name == "ping":
-                            await ws.send_str(json.dumps({"type": "pong", "time": time.time()}))
+                            await ws.send_str(json.dumps({"type": "pong", "time": time.time(), "client_time": data.get("client_time")}))
                             continue
 
                         # Multi-server switcher dynamic action
@@ -1329,9 +1365,11 @@ class JuiceVaultWebRemote:
                         action_guild = guild
                         if data.get("guild_id"):
                             override_guild = self._resolve_guild(request, target_id=data.get("guild_id"))
-                            if override_guild:
-                                action_guild = override_guild
-                                ws._guild_id = override_guild.id
+                            if not override_guild:
+                                await ws.send_str(json.dumps({"type": "toast", "message": "Unknown guild"}))
+                                continue
+                            action_guild = override_guild
+                            ws._guild_id = override_guild.id
 
                         await self._dispatch_ws_action(ws, action_guild, action_name, data)
                     except Exception as err:
@@ -1545,9 +1583,10 @@ class JuiceVaultWebRemote:
                         pass
         elif action_name == "playfav":
             target = payload.get("item") or payload.get("track")
-            username = str(payload.get("username", "default")).strip().lower()
+            # WebSocket commands have no verified account identity. Private favorites use REST.
+            username = "default"
             bot_favs = getattr(self.bot, "_jv_data", {}).get("favorites", {})
-            user_list = bot_favs.get(username) or bot_favs.get("default", [])
+            user_list = bot_favs.get(username, [])
             if user_list:
                 selected = None
                 if target and str(target).isdigit():
@@ -1593,6 +1632,8 @@ class JuiceVaultWebRemote:
         return web.json_response({"success": True, "state": state})
 
     async def _api_stats(self, request):
+        if not await self._authenticate(request):
+            return web.json_response({"error": "Unauthorized"}, status=401)
         guild = self._resolve_guild(request)
         stats = self.get_telemetry_stats(guild_id=guild.id if guild else None)
         return web.json_response({"success": True, "stats": stats})
@@ -1805,20 +1846,19 @@ class JuiceVaultWebRemote:
             return web.json_response({"error": "JuiceVault is not running in this guild"}, status=400)
 
         target = request.query.get("item") or request.query.get("track")
-        username = request.query.get("username", "default").strip().lower()
+        username = await self._favorite_owner(request)
         play_now = request.query.get("play_now") == "1"
         if request.can_read_body:
             try:
                 data = await request.json()
                 target = data.get("item") or data.get("track") or target
-                username = str(data.get("username") or username).strip().lower()
                 if "play_now" in data:
                     play_now = bool(data.get("play_now"))
             except Exception:
                 pass
 
         bot_favs = getattr(self.bot, "_jv_data", {}).get("favorites", {})
-        user_list = bot_favs.get(username) or bot_favs.get("default", [])
+        user_list = bot_favs.get(username, [])
         if not user_list:
             return web.json_response({"error": "No favorites found"}, status=404)
 
@@ -2160,9 +2200,13 @@ class JuiceVaultWebRemote:
 
             if raw.get("url"):
                 u = str(raw["url"])
-                # Security: Strictly allow only HTTP and HTTPS protocols
-                if u.startswith(("http://", "https://")):
-                    clean["url"] = u[:1000]
+                try:
+                    validate_media_url(u)
+                    if raw.get("_external"):
+                        validate_external_url(u)
+                except ValueError:
+                    return None
+                clean["url"] = u[:1000]
 
             if not clean.get("url") and clean["id"] and not raw.get("_external"):
                 clean["url"] = f"https://api.juicevault.xyz/music/stream/{quote(str(clean['id']), safe='')}"
@@ -2407,12 +2451,13 @@ class JuiceVaultWebRemote:
                 cur_key = str(cur.get("id") or cur.get("title") or "").strip()
 
             # If client requested a specific track and track is currently transitioning, wait
-            if requested_t and cur_key and requested_t != cur_key and attempt < 6:
+            if requested_t and cur_key and requested_t != cur_key:
                 await asyncio.sleep(0.2)
                 continue
 
             cf = getattr(main, "current_files", {}).get(gid)
-            if cf and os.path.isfile(cf) and os.path.getsize(cf) > 1024:
+            file_key = getattr(main, "current_file_keys", {}).get(gid)
+            if cf and file_key == cur_key and os.path.isfile(cf) and os.path.getsize(cf) > 1024:
                 current_file = cf
                 break
             if cur and cur.get("_cached_file") and os.path.isfile(cur["_cached_file"]) and os.path.getsize(cur["_cached_file"]) > 1024:
@@ -2427,33 +2472,7 @@ class JuiceVaultWebRemote:
             await asyncio.sleep(0.2)
 
         if not current_file or not os.path.isfile(current_file):
-            cur = getattr(main, "current", {}).get(gid)
-            is_ext_track = cur and (cur.get("_external") or any(d in str(cur.get("url", "")).lower() for d in ("youtube.com", "youtu.be", "soundcloud.com", "bandcamp.com")))
-            # Check if there is a direct playable stream URL on the current track (e.g. JuiceVault CDN)
-            if cur and not is_ext_track and cur.get("url") and str(cur["url"]).startswith(("http://", "https://")):
-                remote_url = cur["url"]
-                req_headers = {"User-Agent": "Mozilla/5.0"}
-                if "Range" in request.headers:
-                    req_headers["Range"] = request.headers["Range"]
-                try:
-                    async with aiohttp.ClientSession() as session:
-                        async with session.get(remote_url, headers=req_headers, timeout=aiohttp.ClientTimeout(total=15)) as r_resp:
-                            if r_resp.status in (200, 206):
-                                data = await r_resp.read()
-                                c_type = r_resp.headers.get("Content-Type", "audio/mpeg")
-                                out_headers = {
-                                    "Content-Type": c_type,
-                                    "Accept-Ranges": "bytes",
-                                    "Cache-Control": "private, no-cache",
-                                    **cors_headers
-                                }
-                                if "Content-Range" in r_resp.headers:
-                                    out_headers["Content-Range"] = r_resp.headers["Content-Range"]
-                                return web.Response(body=data, status=r_resp.status, headers=out_headers)
-                except Exception:
-                    pass
-                raise web.HTTPTemporaryRedirect(location=remote_url, headers=cors_headers)
-            return web.Response(status=503 if is_ext_track else 404, text="No track currently playing or audio not ready", headers={**cors_headers, "Retry-After": "1"})
+            return web.Response(status=503, text="Audio not ready", headers={**cors_headers, "Retry-After": "1"})
 
         ext = os.path.splitext(current_file)[1].lower()
         content_type = {
@@ -2481,6 +2500,9 @@ class JuiceVaultWebRemote:
 
 
     async def send_remote_embed(self, ctx):
+        if not await self.bot.is_owner(ctx.author):
+            await ctx.send("The global controller is restricted to the bot owner.")
+            return
         token = await self.config.token()
         port = await self.config.port()
         host = await self.config.host()
@@ -2510,7 +2532,6 @@ class JuiceVaultWebRemote:
             base = f"{proto}://{local_ip}:{port}"
             primary_url = f"{base}/{auth_query}" if auth_query else base
 
-        qr_api_url = f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=14&ecc=M&format=png&data={quote(primary_url, safe='')}&t={int(time.time())}"
 
         vc = ctx.guild.voice_client if ctx.guild else None
         vc_name = vc.channel.name if vc and vc.channel else "Not connected"
@@ -2519,14 +2540,12 @@ class JuiceVaultWebRemote:
             "Control playback, queues, EQ, search, and lock screen media directly from your phone!\n",
             f"🔗 **Primary Phone Link:**\n[**Open JuiceVault Remote**]({primary_url})\n",
         ]
-        lines.append("📷 **Scan the QR Code** with your phone's camera:")
 
         embed = discord.Embed(
             title="📱 JuiceVault Mobile Web Remote",
             description="\n".join(lines),
             color=discord.Color.from_rgb(155, 89, 182),
         )
-        embed.set_image(url=qr_api_url)
         embed.add_field(name="🏰 Server", value=f"**{guild_name_str}**", inline=True)
         embed.add_field(name="🔑 Auth Token", value=f"`{token}`", inline=True)
         embed.add_field(name="🌐 Port", value=f"`{port}`", inline=True)
@@ -2542,7 +2561,7 @@ class JuiceVaultWebRemote:
         )
         embed.set_footer(text="JuiceVault 24/7 • made by SKIZZOO (sosocial.lol/ski) • domain by Spinti (sosocial.lol/spinti)", icon_url="https://api.juicevault.xyz/favicon.ico")
 
-        await ctx.send(embed=embed)
+        await ctx.author.send(embed=embed)
 
     async def _api_queue_replay_history(self, request):
         if not await self._authenticate(request):
@@ -2712,7 +2731,7 @@ class JuiceVaultWebRemote:
             data = await request.json()
         except Exception:
             return web.json_response({"error": "Invalid JSON"}, status=400)
-        username = str(data.get("username", "") or "default").strip().lower()
+        username = await self._favorite_owner(request)
         if not username or username in ("null", "undefined"):
             username = "default"
         track = data.get("track")
@@ -2761,16 +2780,6 @@ class JuiceVaultWebRemote:
 
         del fav_list[500:]
 
-        # Also mirror to default if logged in user so it remains available across sessions
-        if username != "default":
-            def_list = bot_favs.setdefault("default", [])
-            def_exist = next((i for i, t in enumerate(def_list) if _is_match(t)), None)
-            if not is_fav and def_exist is not None:
-                def_list.pop(def_exist)
-            elif is_fav and def_exist is None:
-                def_list.insert(0, clean_track)
-                del def_list[500:]
-
         self._stats_dirty = True
         try:
             await self.config.favorites.set(bot_favs)
@@ -2787,7 +2796,7 @@ class JuiceVaultWebRemote:
     async def _api_user_get_favorites(self, request):
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
-        username = str(request.query.get("username", "") or "default").strip().lower()
+        username = await self._favorite_owner(request)
         if not username or username in ("null", "undefined"):
             username = "default"
 
@@ -2803,8 +2812,6 @@ class JuiceVaultWebRemote:
                 pass
 
         fav_list = bot_favs.get(username, [])
-        if not fav_list and username != "default":
-            fav_list = bot_favs.get("default", [])
 
         return web.json_response({
             "success": True,
@@ -2886,7 +2893,7 @@ class JuiceVaultWebRemote:
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
         username = request.query.get("username", "").strip()
-        auth_token = request.headers.get("X-JuiceVault-Token") or request.query.get("auth_token", "")
+        auth_token = request.headers.get("X-JuiceVault-Account-Token", "")
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 
         playlists = []
@@ -2967,6 +2974,9 @@ def patch_web_remote(JuiceVault, JuiceVaultUI):
 
     # 3. Add ephemeral '📱 Remote' button callback to JuiceVaultPanelView
     async def _remote_button_callback(self, interaction: discord.Interaction):
+        if not await self.panel.bot.is_owner(interaction.user):
+            await interaction.response.send_message("The global controller is restricted to the bot owner.", ephemeral=True)
+            return
         cog = self.panel.bot.get_cog("JuiceVault")
         if not cog or not hasattr(cog, "web_remote"):
             await interaction.response.send_message("Web Remote is not available.", ephemeral=True)
@@ -2975,18 +2985,16 @@ def patch_web_remote(JuiceVault, JuiceVaultUI):
         remote = cog.web_remote
         url = await remote.get_remote_url(with_token=True)
         token = await remote.config.token()
-        qr_api_url = f"https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=14&ecc=M&format=png&data={quote(url, safe='')}&t={int(time.time())}"
 
         embed = discord.Embed(
             title="📱 JuiceVault Mobile Web Remote",
             description=(
-                f"Tap the link below or scan the QR code to open the controller on your phone:\n\n"
+                f"Tap the link below to open the controller on your phone:\n\n"
                 f"🔗 [**Open JuiceVault Phone Controller**]({url})\n\n"
                 f"*(This message is private to you)*"
             ),
             color=self.panel.PANEL_COLOR,
         )
-        embed.set_image(url=qr_api_url)
         embed.add_field(name="🔑 Auth Token", value=f"`{token}`", inline=True)
         embed.add_field(name="💡 Add to Home Screen", value="Tap 'Add to Home Screen' in Safari or Chrome for a full-screen app!", inline=False)
         await interaction.response.send_message(embed=embed, ephemeral=True)

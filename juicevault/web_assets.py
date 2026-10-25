@@ -13,9 +13,10 @@ HTML_INDEX = """<!DOCTYPE html>
 <html lang="en" style="background-color: #09090d; color-scheme: dark;">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>JuiceVault — Web Remote</title>
   <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="JuiceVault">
@@ -482,20 +483,20 @@ HTML_INDEX = """<!DOCTYPE html>
         display: none;
       }
       .app-container {
-        padding: 10px 12px calc(80px + var(--safe-bottom)) !important;
+        padding: 22px 16px calc(40px + var(--safe-bottom)) !important;
       }
       .ui-card {
         padding: 14px 14px 12px !important;
       }
       .player-visual {
-        max-width: 140px !important;
+        max-width: min(62vw, 230px) !important;
         margin: 0 auto 8px !important;
       }
       .track-meta {
         margin-bottom: 8px !important;
       }
       .track-title {
-        font-size: 1.05rem !important;
+        font-size: 1.4rem !important;
       }
       .track-artist {
         font-size: 0.8rem !important;
@@ -3404,6 +3405,61 @@ HTML_INDEX = """<!DOCTYPE html>
       color: #fff;
     }
   </style>
+
+  <style id="roomRefresh">
+    :root { --surface: #111218; --surface-elevated: #191a23; --border: rgba(206,207,233,.11); --text-sub: #9899ab; --radius-lg: 22px; }
+    html { scroll-behavior: smooth; }
+    .backdrop-glow { background: radial-gradient(ellipse at 12% 0%, rgba(125,84,207,.13), transparent 48%), #090a10; }
+    .app-container { position:relative; z-index:2; max-width:1340px; padding:32px 36px 60px; }
+    .room-intro { display:flex; align-items:center; justify-content:space-between; gap:24px; margin: 5px 0 30px; }
+    .room-eyebrow { color:#b8a3df; font:600 10px 'JetBrains Mono',monospace; letter-spacing:.18em; margin-bottom:12px; }
+    .room-intro h1 { font-size:clamp(28px,3vw,42px); letter-spacing:-.055em; font-weight:700; line-height:1.15; }
+    .room-intro h1 span { color:#c4a3ff; }
+    .room-intro p { font-size:13px; color:#9b9cac; margin-top:10px; line-height:1.6; }
+    .room-status { display:flex; align-items:center; gap:9px; padding:10px 14px; border:1px solid var(--border); border-radius:999px; color:#c2c2d0; font-size:11px; white-space:nowrap; background:#101118; }
+    .room-status > span:first-child { width:6px; height:6px; border-radius:50%; background:#a992d2; }
+    .ui-card { background:linear-gradient(145deg,rgba(25,25,35,.96),rgba(15,16,23,.98)); border:1px solid var(--border); border-radius:22px; box-shadow:0 10px 35px rgba(0,0,0,.14); }
+    .player-eyebrow { display:flex; justify-content:space-between; gap:12px; color:#a6a2b7; font:500 9px 'JetBrains Mono',monospace; letter-spacing:.12em; margin-bottom:22px; }
+    .player-eyebrow > span:first-child { color:#d1b6fb; }
+    #mainPlayerCard { padding:24px; }
+    .player-visual { border-radius:15px; overflow:hidden; box-shadow:0 18px 45px rgba(0,0,0,.32); }
+    .player-visual-wrap { margin-bottom:26px; }
+    .track-title { font-size:25px; letter-spacing:-.045em; line-height:1.25; }
+    .track-artist { color:#acabbc; font-size:13px; margin-top:7px; }
+    .section-title { letter-spacing:-.02em; font-weight:650; }
+    .section-header { padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,.055); margin-bottom:12px; }
+    .track-card { border-radius:12px; transition:background .18s ease,border-color .18s ease; }
+    .track-card:hover { background:rgba(192,163,255,.055); border-color:rgba(192,163,255,.2); }
+    .track-name { font-weight:600; letter-spacing:-.015em; }
+    .track-desc { color:#9293a5; margin-top:5px; }
+    .search-input-group { background:rgba(0,0,0,.18); border:1px solid var(--border); border-radius:12px; }
+    .search-field { min-width:0; user-select:text; }
+    .btn-kinetic { box-shadow:none; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid #d2b7ff; outline-offset:4px; }
+    .lt-card { border-color:rgba(174,140,238,.22); }
+    .telemetry-dock { opacity:.85; }
+    @media (min-width:860px) and (max-width:1550px) {
+      #headerViewsBadge, #voiceBadge, .header-visualizer-wave, .brand-tag { display:none !important; }
+      .header-nav-wrap { min-width:0; margin:0 14px; }
+      .header-meta { gap:8px; }
+    }
+    @media (min-width:1000px) { .app-grid { grid-template-columns:minmax(340px,420px) minmax(0,1fr); gap:28px; } .card-player-wrap { position:sticky; top:90px; } }
+    @media (min-width:860px) and (max-width:999px) { .app-grid { grid-template-columns:minmax(300px,.9fr) minmax(0,1fr); gap:18px; } .app-container { padding:24px; } }
+    @media (max-width:859px) {
+      .app-container { padding:22px 16px calc(36px + var(--safe-bottom)); }
+      .room-intro { margin:4px 0 23px; gap:12px; align-items:flex-start; }
+      .room-intro h1 { font-size:29px; }
+      .room-intro p { font-size:12px; max-width:235px; }
+      .room-eyebrow { font-size:8px; letter-spacing:.13em; }
+      .room-status { padding:8px; font-size:0; margin-top:5px; }
+      .room-status > span:first-child { width:7px; height:7px; }
+      #mainPlayerCard { padding:20px; }
+      .player-eyebrow { font-size:8px; margin-bottom:18px; }
+      .mobile-nav { margin:10px 16px 0; width:calc(100% - 32px); border:1px solid var(--border); border-radius:16px; background:#11121b; }
+      .track-title { font-size:24px; }
+    }
+    @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } }
+  </style>
 </head>
 <body>
   <div id="dynamicCoverBg" class="dynamic-cover-bg">
@@ -3545,6 +3601,12 @@ HTML_INDEX = """<!DOCTYPE html>
     </div>
 
     <!-- Responsive Grid -->
+    <section class="room-intro" aria-label="Listening session">
+      <div><div class="room-eyebrow">JUICEVAULT / LIVE SESSION</div>
+        <h1>Your listening room<span>.</span></h1>
+        <p>Queue a favorite. Set the mood. Listen together.</p></div>
+      <div class="room-status"><span></span><span id="roomStatus" role="status">Waiting for player</span></div>
+    </section>
     <div class="app-grid">
       <!-- LEFT COLUMN: NOW PLAYING CARD -->
       <div class="card-player-wrap" id="cardPlayerWrap">
@@ -3558,6 +3620,7 @@ HTML_INDEX = """<!DOCTYPE html>
             <span style="opacity:0.75; font-size:0.58rem;">5s Idle • Move mouse to restore</span>
           </div>
 
+          <div class="player-eyebrow"><span>NOW PLAYING</span><span>JUICEVAULT RADIO</span></div>
           <div class="player-visual-wrap">
             <div class="player-visual-ambient" id="artAmbient"></div>
             <div class="cover-visualizer-aura" id="coverVisualizerAura"></div>
@@ -3694,11 +3757,11 @@ HTML_INDEX = """<!DOCTYPE html>
                   <span class="lt-drift-dot" style="width:6px; height:6px;"></span>
                   <span id="ltStatusText">Phase-Locked</span>
                 </div>
-                <div class="lt-telemetry-pill" id="ltDriftPill" onclick="forceStreamRefresh(false)" title="PLL Clock Drift vs Discord Bot Master (Click to force refresh)" style="cursor:pointer;">
+                <div class="lt-telemetry-pill" id="ltDriftPill" onclick="forceStreamRefresh(false)" title="Estimated offset from the bot. Click to reconnect audio." style="cursor:pointer;">
                   <span id="syncDriftLabel">±0ms</span>
                 </div>
                 <div class="lt-telemetry-pill" title="Audio Stream Quality">
-                  <span>320 kbps Studio</span>
+                  <span>Original source</span>
                 </div>
               </div>
             </div>
@@ -5160,6 +5223,11 @@ HTML_INDEX = """<!DOCTYPE html>
     const urlParams = new URLSearchParams(window.location.search);
     let token = urlParams.get('token') || localStorage.getItem('jv_token') || '';
     if (token) localStorage.setItem('jv_token', token);
+    if (urlParams.has('token')) {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('token');
+      history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+    }
     let currentGuildId = urlParams.get('guild_id') || localStorage.getItem('jv_guild_id') || '';
     if (urlParams.get('guild_id')) localStorage.setItem('jv_guild_id', currentGuildId);
 
@@ -5176,6 +5244,8 @@ HTML_INDEX = """<!DOCTYPE html>
 
     function apiHeaders(extraHeaders = {}) {
       const h = { ...extraHeaders };
+      const accountToken = localStorage.getItem("jv_account_token");
+      if (accountToken) h["X-JuiceVault-Account-Token"] = accountToken;
       if (currentGuildId) {
         h['X-Guild-ID'] = currentGuildId;
       }
@@ -5197,6 +5267,44 @@ HTML_INDEX = """<!DOCTYPE html>
     let lastTickTime = performance.now();
     let isAudioLoading = false;
     let audioRetryTimer = null;
+
+    // Monotonic playback clock; never compare the user's wall clock to the bot's.
+    function createPlaybackClock() {
+      let sample = null;
+      const received = new WeakMap();
+      return {
+        sample(serverTime, sentAt, receivedAt) {
+          if (![serverTime, sentAt, receivedAt].every(Number.isFinite)) return false;
+          const rtt = receivedAt - sentAt;
+          if (rtt < 0 || rtt > 3000) return false;
+          const clockJump = sample && Math.abs(serverTime - (sample.serverTime + ((sentAt + receivedAt) / 2 - sample.midpoint) / 1000)) > 1;
+          if (!sample || clockJump || rtt <= sample.rtt * 1.25 || receivedAt - sample.receivedAt > 60000) {
+            sample = {serverTime, midpoint: (sentAt + receivedAt) / 2, rtt, receivedAt};
+            return true;
+          }
+          return false;
+        },
+        stamp(state, now) { received.set(state, now); },
+        position(state, now) {
+          const track = state && state.track;
+          if (!track) return 0;
+          const base = Number.isFinite(track.position_seconds) ? track.position_seconds : 0;
+          const speed = Number.isFinite(track.effect_speed) && track.effect_speed > 0 ? track.effect_speed : 1;
+          let age = 0;
+          if (state.is_playing && !state.is_paused) {
+            if (sample && Number.isFinite(state.server_timestamp)) {
+              const serverNow = sample.serverTime + (now - sample.midpoint) / 1000;
+              age = Math.max(0, serverNow - state.server_timestamp);
+            } else {
+              age = Math.max(0, (now - (received.get(state) ?? now)) / 1000);
+            }
+          }
+          const target = Math.max(0, base + age * speed);
+          return track.duration_seconds > 0 ? Math.min(track.duration_seconds, target) : target;
+        }
+      };
+    }
+    const playbackClock = createPlaybackClock();
 
     function getTrackKey(t) {
       if (!t) return '';
@@ -5665,12 +5773,11 @@ HTML_INDEX = """<!DOCTYPE html>
 
       const isNight = eff.includes('night');
       const isSlow = eff.includes('slow');
-      if (isNight) {
-        audio.playbackRate = 1.22;
-      } else if (isSlow) {
-        audio.playbackRate = 0.86;
-      } else {
-        audio.playbackRate = 1.0;
+      const nominalRate = isNight ? 1.22 : (isSlow ? 0.86 : 1.0);
+      // Leave the sync controller's small corrections intact between effect changes.
+      if (audio.dataset.nominalRate !== String(nominalRate)) {
+        audio.playbackRate = nominalRate;
+        audio.dataset.nominalRate = String(nominalRate);
       }
 
       if (pannerAnimFrame) {
@@ -5812,7 +5919,7 @@ HTML_INDEX = """<!DOCTYPE html>
         if (controls) controls.style.display = 'none';
         if (title) title.innerText = 'Listen Together';
         if (badge) {
-          badge.innerText = '1:1 SYNC';
+          badge.innerText = 'LIVE AUDIO';
           badge.className = 'lt-sync-badge';
         }
         currentLiveTrackId = null;
@@ -5932,6 +6039,8 @@ HTML_INDEX = """<!DOCTYPE html>
       applyVolumeGain(val);
     }
 
+    let liveAudioGeneration = 0;
+
     function syncLiveAudio(force = false) {
       if (!liveStreamActive || !currentState) return;
       const audio = document.getElementById('liveAudio');
@@ -5959,8 +6068,10 @@ HTML_INDEX = """<!DOCTYPE html>
         return;
       }
 
-      if (force || currentLiveTrackId !== trackKey) {
-        currentLiveTrackId = trackKey;
+      const streamIdentity = `${currentState.guild && currentState.guild.id}:${trackKey}`;
+      if (force || currentLiveTrackId !== streamIdentity) {
+        const generation = ++liveAudioGeneration;
+        currentLiveTrackId = streamIdentity;
         isAudioLoading = true;
         if (waitingDebounceTimer) {
           clearTimeout(waitingDebounceTimer);
@@ -6021,7 +6132,7 @@ HTML_INDEX = """<!DOCTYPE html>
 
         let readyHandled = false;
         const onReady = () => {
-          if (readyHandled) return;
+          if (generation !== liveAudioGeneration || !liveStreamActive || readyHandled) return;
           readyHandled = true;
           if (waitingDebounceTimer) {
             clearTimeout(waitingDebounceTimer);
@@ -6029,10 +6140,10 @@ HTML_INDEX = """<!DOCTYPE html>
           }
           isAudioLoading = false;
           try {
-            // Only seek if connecting mid-song (at least 2 seconds in)
-            if (currentElapsed >= 2.0) {
-              const maxSeek = (audio.duration && !isNaN(audio.duration) && audio.duration > 1.0) ? Math.max(0, audio.duration - 0.5) : currentElapsed;
-              const target = Math.max(0, Math.min(currentElapsed, maxSeek));
+            const livePosition = playbackClock.position(currentState, performance.now());
+            if (livePosition >= 0.15) {
+              const maxSeek = Number.isFinite(audio.duration) ? Math.max(0, audio.duration - 0.1) : livePosition;
+              const target = Math.max(0, Math.min(livePosition, maxSeek));
               lastAudioSeekTime = Date.now();
               audio.currentTime = target;
             }
@@ -6048,6 +6159,7 @@ HTML_INDEX = """<!DOCTYPE html>
         audio.oncanplay = onReady;
 
         audio.onerror = (e) => {
+          if (generation !== liveAudioGeneration) return;
           isAudioLoading = false;
           currentLiveTrackId = null;
           const statusText = document.getElementById('ltStatusText');
@@ -6062,7 +6174,7 @@ HTML_INDEX = """<!DOCTYPE html>
           }
           if (audioRetryTimer) clearTimeout(audioRetryTimer);
           audioRetryTimer = setTimeout(() => {
-            if (liveStreamActive && currentState && currentState.is_playing) {
+            if (generation === liveAudioGeneration && liveStreamActive && currentState && currentState.is_playing) {
               syncLiveAudio(true);
             }
           }, 1200);
@@ -6092,9 +6204,10 @@ HTML_INDEX = """<!DOCTYPE html>
       // Resume playback if paused
       if (audio.paused && currentState.is_playing) {
         try {
-          if (Math.abs(audio.currentTime - currentElapsed) > 2.0) {
+          const resumePosition = playbackClock.position(currentState, performance.now());
+          if (Math.abs(audio.currentTime - resumePosition) > 0.15) {
             const maxSeek = (audio.duration && !isNaN(audio.duration) && audio.duration > 1.0) ? Math.max(0, audio.duration - 0.5) : currentElapsed;
-            audio.currentTime = Math.max(0, Math.min(currentElapsed, maxSeek));
+            audio.currentTime = Math.max(0, Math.min(resumePosition, maxSeek));
             lastAudioSeekTime = Date.now();
           }
         } catch (e) {}
@@ -6105,13 +6218,12 @@ HTML_INDEX = """<!DOCTYPE html>
       // High-precision 1:1 Phase-Locked Loop (PLL) clock sync with Discord
       if (!audio.paused && audio.duration > 0 && audio.readyState >= 2) {
         const nowMs = performance.now();
-        const nowSec = Date.now() / 1000;
-        const serverPos = (currentState.track && typeof currentState.track.position_seconds === 'number') ? currentState.track.position_seconds : 0;
-        const serverTime = currentState.server_timestamp || nowSec;
-        const elapsedSinceServer = Math.max(0, nowSec - serverTime);
-        const liveDiscordPos = serverPos + elapsedSinceServer * speed;
+        const liveDiscordPos = playbackClock.position(currentState, nowMs);
 
-        const drift = audio.currentTime - liveDiscordPos;
+        const outputDelay = audioCtx && audioCtx.state === 'running'
+          ? Math.min(0.25, Math.max(0, audioCtx.outputLatency || audioCtx.baseLatency || 0)) : 0;
+        const audibleTarget = Math.min(audio.duration, liveDiscordPos + outputDelay * speed);
+        const drift = audio.currentTime - audibleTarget;
         const driftMs = Math.round(drift * 1000);
         const absDriftMs = Math.abs(driftMs);
         const driftLabel = document.getElementById('syncDriftLabel');
@@ -6121,11 +6233,11 @@ HTML_INDEX = """<!DOCTYPE html>
 
         const statusText = document.getElementById('ltStatusText');
 
-        if (absDriftMs <= 450) {
-          if (statusText) statusText.innerText = 'Phase-Locked';
+        if (absDriftMs <= 120) {
+          if (statusText) statusText.innerText = 'In sync';
           if (statusInd) statusInd.className = 'lt-status-indicator locked';
           if (badge) {
-            badge.innerText = '1:1 SYNC';
+            badge.innerText = 'LIVE AUDIO';
             badge.className = 'lt-sync-badge live';
           }
           aligningStuckStartTime = null;
@@ -6133,11 +6245,11 @@ HTML_INDEX = """<!DOCTYPE html>
           if (Math.abs(audio.playbackRate - speed) > 0.002) {
             audio.playbackRate = speed;
           }
-        } else if (absDriftMs <= 2000) {
+        } else if (absDriftMs <= 1200) {
           if (statusText) statusText.innerText = (driftMs < 0 ? `Behind ${Math.abs(driftMs)}ms` : `Ahead +${driftMs}ms`);
           if (statusInd) statusInd.className = 'lt-status-indicator locked';
           if (badge) {
-            badge.innerText = '1:1 SYNC';
+            badge.innerText = 'LIVE AUDIO';
             badge.className = 'lt-sync-badge live';
           }
           aligningStuckStartTime = null;
@@ -6148,9 +6260,9 @@ HTML_INDEX = """<!DOCTYPE html>
               audio.playbackRate = speed;
             }
           } else {
-            // Ultra-gentle inaudible micro-nudge (max 1.0% rate shift) with preservesPitch = true
+            // Apply a small rate correction without repeatedly seeking.
             if (nowMs - lastRateSteerTime > 400) {
-              const targetRate = (drift < 0) ? (speed * 1.01) : (speed * 0.99);
+              const targetRate = (drift < 0) ? (speed * 1.015) : (speed * 0.985);
               if (Math.abs(audio.playbackRate - targetRate) > 0.002) {
                 audio.playbackRate = targetRate;
                 lastRateSteerTime = nowMs;
@@ -6166,10 +6278,10 @@ HTML_INDEX = """<!DOCTYPE html>
           }
           if (!aligningStuckStartTime) aligningStuckStartTime = Date.now();
 
-          // Genuine large desync (> 2.0s) -> Single instant clean seek directly to Discord's live position
+          // Large drift: seek once, with a cooldown to avoid repeated interruptions.
           if (!audio.seeking && (Date.now() - lastAudioSeekTime >= 2000)) {
             const maxSeek = (audio.duration && !isNaN(audio.duration) && audio.duration > 1.0) ? Math.max(0, audio.duration - 0.5) : liveDiscordPos;
-            const targetSeek = Math.max(0, Math.min(liveDiscordPos, maxSeek));
+            const targetSeek = Math.max(0, Math.min(audibleTarget, maxSeek));
             lastAudioSeekTime = Date.now();
             try { 
               audio.currentTime = targetSeek; 
@@ -6192,6 +6304,7 @@ HTML_INDEX = """<!DOCTYPE html>
     // Instant lock on tab re-focus: evaluate live position immediately without rate oscillation
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && liveStreamActive) {
+        fetchStatus();
         syncLiveAudio(false);
       }
     });
@@ -6274,7 +6387,12 @@ HTML_INDEX = """<!DOCTYPE html>
 
     function applyState(state) {
       if (!state) return;
+      if (currentState && currentState.guild && state.guild && currentState.guild.id === state.guild.id
+          && state.server_timestamp < currentState.server_timestamp) return;
+      playbackClock.stamp(state, performance.now());
       currentState = state;
+      const roomStatus = document.getElementById('roomStatus');
+      if (roomStatus) roomStatus.textContent = state.is_playing ? 'Session live' : (state.is_paused ? 'Session paused' : 'Player ready');
       lastStateReceivedTime = Date.now();
       try {
         localStorage.setItem('jv_state_cache', JSON.stringify(state));
@@ -6450,13 +6568,7 @@ HTML_INDEX = """<!DOCTYPE html>
       lastTickTime = now;
 
       if (!isScrubbing && currentState && currentState.is_playing && durationSeconds > 0) {
-        const nowSec = Date.now() / 1000;
-        const serverPos = (currentState.track && typeof currentState.track.position_seconds === 'number') ? currentState.track.position_seconds : 0;
-        const serverTime = currentState.server_timestamp || nowSec;
-        const elapsedSinceServer = Math.max(0, nowSec - serverTime);
-        const eff = String(currentState.effect || '').toLowerCase();
-        const speed = (currentState.track && currentState.track.effect_speed) || (eff.includes('night') ? 1.22 : (eff.includes('slow') ? 0.86 : 1.0));
-        const liveDiscordPos = serverPos + elapsedSinceServer * speed;
+        const liveDiscordPos = playbackClock.position(currentState, now);
 
         const audio = document.getElementById('liveAudio');
         if (liveStreamActive && audio && !audio.paused && audio.duration > 0 && Math.abs(audio.currentTime - liveDiscordPos) < 1.0) {
@@ -6486,6 +6598,7 @@ HTML_INDEX = """<!DOCTYPE html>
         ws = new WebSocket(wsUrl);
 
         ws.onopen = () => {
+          ws.send(JSON.stringify({action: 'ping', client_time: performance.now()}));
           document.getElementById('connDot').classList.remove('offline');
           document.getElementById('connLabel').innerText = 'Live';
         };
@@ -6495,6 +6608,8 @@ HTML_INDEX = """<!DOCTYPE html>
             const msg = JSON.parse(event.data);
             if (msg.type === 'state_update') {
               applyState(msg.data);
+            } else if (msg.type === 'pong') {
+              playbackClock.sample(msg.time, msg.client_time, performance.now());
             } else if (msg.type === 'toast') {
               showToast(msg.message);
             }
@@ -6525,12 +6640,13 @@ HTML_INDEX = """<!DOCTYPE html>
     // Keep WebSocket connection active and prevent mobile timeouts
     setInterval(() => {
       if (ws && ws.readyState === WebSocket.OPEN) {
-        try { ws.send(JSON.stringify({ action: 'ping' })); } catch (e) {}
+        try { ws.send(JSON.stringify({ action: 'ping', client_time: performance.now() })); } catch (e) {}
       }
     }, 12000);
 
     // Fetch Status
     async function fetchStatus() {
+      const sentAt = performance.now();
       try {
         const res = await fetch(`/api/status?${apiQuery()}`, { headers: apiHeaders() });
         if (res.status === 401) {
@@ -6541,7 +6657,10 @@ HTML_INDEX = """<!DOCTYPE html>
         }
         if (res.ok) {
           const data = await res.json();
-          if (data.state) applyState(data.state);
+          if (data.state) {
+            playbackClock.sample(data.state.server_timestamp, sentAt, performance.now());
+            applyState(data.state);
+          }
         }
       } catch (e) {
         console.error('Fetch status error:', e);
@@ -7620,7 +7739,7 @@ HTML_INDEX = """<!DOCTYPE html>
 
         const user = data.user;
         const token = data.token;
-        if (token) localStorage.setItem('jv_token', token);
+        if (token) localStorage.setItem('jv_account_token', token);
         localStorage.setItem('jv_username', user.username || username);
         localStorage.setItem('jv_user', JSON.stringify(user));
         renderUserProfile(user);
@@ -7724,7 +7843,6 @@ HTML_INDEX = """<!DOCTYPE html>
       if (!container) return;
 
       const username = localStorage.getItem('jv_username');
-      const userToken = localStorage.getItem('jv_token') || '';
       if (!username) {
         container.innerHTML = `
           <div style="font-size:0.78rem; color:var(--text-sub); text-align:center; padding:16px 8px;">
@@ -7746,7 +7864,7 @@ HTML_INDEX = """<!DOCTYPE html>
       try {
         const q = new URLSearchParams({
           username: username,
-          token: userToken
+          // Account credentials travel in the dedicated request header.
         });
         const res = await fetch(`/api/user/playlists?${q.toString()}&${apiQuery()}`, { headers: apiHeaders() });
         const data = await res.json();
@@ -7812,7 +7930,7 @@ HTML_INDEX = """<!DOCTYPE html>
         </div>`;
 
       if (userPlaylistsCache && userPlaylistsCache.length > 0) {
-        userPlaylistsCache.forEach(pl => {
+        userPlaylistsCache.forEach((pl, playlistIndex) => {
           const count = (pl.songs && Array.isArray(pl.songs)) ? pl.songs.length : (pl.songCount || 0);
           html += `
             <div class="jv-playlist-card">
@@ -7826,7 +7944,7 @@ HTML_INDEX = """<!DOCTYPE html>
                 </div>
               </div>
               <div class="jv-playlist-actions">
-                <button class="btn-kinetic btn-primary" style="padding:5px 10px; font-size:0.72rem;" onclick="playJuiceVaultCustomPlaylist('${escapeHtml(pl.id || pl.name)}', true)" title="Shuffle playlist on Discord">
+                <button class="btn-kinetic btn-primary" style="padding:5px 10px; font-size:0.72rem;" data-playlist-index="${playlistIndex}" title="Shuffle playlist on Discord">
                   <svg class="icon-svg" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
                   <span>Play</span>
                 </button>
@@ -7837,6 +7955,12 @@ HTML_INDEX = """<!DOCTYPE html>
 
       html += '</div>';
       container.innerHTML = html;
+      container.querySelectorAll('[data-playlist-index]').forEach(button => {
+        button.addEventListener('click', () => {
+          const playlist = userPlaylistsCache[Number(button.dataset.playlistIndex)];
+          if (playlist) playJuiceVaultCustomPlaylist(playlist.id || playlist.name, true);
+        });
+      });
     }
 
     async function playUserLikes(shuffle = true) {
@@ -7953,7 +8077,7 @@ HTML_INDEX = """<!DOCTYPE html>
       userLikesCache = [];
       userLikesSet.clear();
       userPlaylistsCache = [];
-      localStorage.removeItem('jv_token');
+      localStorage.removeItem('jv_account_token');
       localStorage.removeItem('jv_username');
       localStorage.removeItem('jv_user');
       localStorage.removeItem('jv_likes');
@@ -8691,9 +8815,8 @@ HTML_INDEX = """<!DOCTYPE html>
           const isSelected = String(g.id) === String(currentGuildId);
           const activeTag = g.is_active ? '<span class="status-badge" style="padding:2px 7px; font-size:0.65rem; color:#10b981; border-color:rgba(16,185,129,0.3); background:rgba(16,185,129,0.08);"><span class="status-dot" style="background:#10b981;"></span>Playing</span>' : '<span style="font-size:0.68rem; color:var(--text-sub);">Idle</span>';
           const borderStyle = isSelected ? 'border:1px solid #c084fc; background:rgba(192, 132, 252, 0.12);' : 'border:1px solid var(--border); background:var(--surface);';
-          const escapedName = escapeHtml(g.name).replace(/'/g, "\\'");
           return `
-            <div class="track-card btn-kinetic" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-radius:12px; ${borderStyle}" onclick="selectGuild('${g.id}', '${escapedName}')">
+            <div class="track-card btn-kinetic" style="cursor:pointer; display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-radius:12px; ${borderStyle}" data-guild-index="${guilds.indexOf(g)}">
               <div style="display:flex; align-items:center; gap:10px; min-width:0;">
                 <div style="width:34px; height:34px; border-radius:10px; background:rgba(255,255,255,0.06); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                   <svg class="icon-svg" style="width:16px;height:16px;color:${isSelected ? '#c084fc' : 'var(--text-muted)'};" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -8710,6 +8833,12 @@ HTML_INDEX = """<!DOCTYPE html>
             </div>
           `;
         }).join('');
+        container.querySelectorAll('[data-guild-index]').forEach(card => {
+          card.addEventListener('click', () => {
+            const guild = guilds[Number(card.dataset.guildIndex)];
+            if (guild) selectGuild(guild.id, guild.name);
+          });
+        });
       } catch (err) {
         container.innerHTML = `<div style="text-align:center; padding:18px; color:var(--danger); font-size:0.8rem;">Failed to load servers: ${escapeHtml(err.message)}</div>`;
       }
@@ -9056,7 +9185,7 @@ HTML_INDEX = """<!DOCTYPE html>
       if (!ws || ws.readyState !== WebSocket.OPEN) {
         connectWS();
       } else {
-        try { ws.send(JSON.stringify({ action: 'ping' })); } catch (e) {}
+        try { ws.send(JSON.stringify({ action: 'ping', client_time: performance.now() })); } catch (e) {}
       }
       fetchStatus();
       if (liveStreamActive) {

@@ -3,3 +3,10 @@ __pycache__/
 .venv/
 .env
 .DS_Store
+audit/previews/
+audit/remote-preview.html
+cookies.txt
+cookies.txt.txt
+youtube_cookies.txt
+yt_cookies.txt
+youtube.com_cookies.txt
