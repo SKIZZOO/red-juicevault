@@ -30,6 +30,29 @@ warnings.filterwarnings("ignore", category=DeprecationWarning, module=r".*speech
 warnings.filterwarnings("ignore", message=r".*aifc.*", category=DeprecationWarning)
 
 import discord
+from .account_client import AccountError
+
+
+async def sync_garmin_favorite(engine, guild, user_id, track, action, persona):
+    """Handle linked-account writes without falling back to a different library on failure."""
+    bridge = getattr(getattr(engine.cog, "web_remote", None), "account_bridge", None)
+    if not bridge:
+        return False
+    try:
+        linked = await bridge.set_favorite(user_id, track, action)
+        if not linked:
+            return False
+    except AccountError as error:
+        engine._unlock_session()
+        await engine._notify(guild, f"Garmin: juice.v sync failed: {error}")
+        return True
+    engine._unlock_session()
+    title = track.get("title") or "this song"
+    message = f"Saved {title} on juice.v." if action == "add" else f"Removed {title} from juice.v liked songs."
+    await engine._notify(guild, f"Garmin: {message}")
+    asyncio.create_task(speak_in_voice(guild, message, persona=persona, chime="understood"))
+    return True
+
 
 try:
     import numpy as np
@@ -2573,9 +2596,12 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                 and not any(s in clean_cmd for s in ("save", "add", "remove", "delete"))
             )
             if is_play_fav:
-                uid_str = str(user_id)
-                bot_favs = getattr(self.bot, "_jv_data", {}).get("favorites", {})
-                user_list = bot_favs.get(uid_str) or bot_favs.get(user_name.lower()) or bot_favs.get("default", [])
+                try:
+                    user_list = await self.cog._favorites_for_discord(user_id, user_name)
+                except AccountError as error:
+                    self._unlock_session()
+                    await self._notify(guild, f"Garmin: juice.v sync failed: {error}")
+                    return
 
                 if not user_list:
                     no_favs_speech = get_persona_response("fav_empty", persona)
@@ -2615,6 +2641,9 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                     self._unlock_session()
                     await self._notify(guild, f"❌ **[Garmin]** {user_name}: {no_music_msg}")
                     asyncio.create_task(speak_in_voice(guild, no_music_msg, persona=persona, chime="error"))
+                    return
+
+                if await sync_garmin_favorite(self, guild, user_id, cur, "remove", persona):
                     return
 
                 uid_str = str(user_id)
@@ -2678,6 +2707,9 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                     self._unlock_session()
                     await self._notify(guild, f"❌ **[Garmin]** {user_name}: {no_music_msg}")
                     asyncio.create_task(speak_in_voice(guild, no_music_msg, persona=persona, chime="error"))
+                    return
+
+                if await sync_garmin_favorite(self, guild, user_id, cur, "add", persona):
                     return
 
                 uid_str = str(user_id)

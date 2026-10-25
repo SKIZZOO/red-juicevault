@@ -6,6 +6,7 @@ import re
 import secrets
 import shutil
 import tempfile
+from .account_client import AccountError
 from .network_safety import public_session, validate_media_url, MAX_MEDIA_BYTES, MEDIA_TIMEOUT_SECONDS
 import time
 import warnings
@@ -1795,6 +1796,31 @@ class JuiceVault(commands.Cog):
         self.set_guild_volume(ctx.guild.id, target / 100.0)
         await ctx.send(f"🔊 Volume set to **{target}%**.")
 
+    async def _favorites_for_discord(self, discord_id, display_name=""):
+        bridge = getattr(getattr(self, "web_remote", None), "account_bridge", None)
+        if bridge:
+            likes = await bridge.favorites(discord_id)
+            if likes is not None:
+                return likes
+        favorites = getattr(self.bot, "_jv_data", {}).get("favorites", {})
+        return favorites.get(str(discord_id)) or favorites.get(display_name.lower()) or favorites.get("default", [])
+
+    @jv.command(name="linkaccount")
+    async def link_account_cmd(self, ctx, code: str):
+        """Connect your Discord identity using the code from the web account panel."""
+        try:
+            username = await self.web_remote.account_bridge.claim(ctx.author.id, code)
+        except AccountError as error:
+            await ctx.send(str(error))
+            return
+        await ctx.send(f"Your Discord account is linked to @{username}. Garmin now reads and updates your juice.v liked songs.")
+
+    @jv.command(name="unlinkaccount")
+    async def unlink_account_cmd(self, ctx):
+        """Disconnect your own Discord identity from juice.v."""
+        await self.web_remote.account_bridge.unlink_discord(ctx.author.id)
+        await ctx.send("Your Discord account is disconnected from juice.v. Garmin will use your local favorites.")
+
     @jv.command(name="favorite", aliases=["fav", "like"])
     async def favorite_cmd(self, ctx, *, search_query: str = None):
         """Favorite or unfavorite the currently playing song or search query."""
@@ -1813,6 +1839,20 @@ class JuiceVault(commands.Cog):
             track = self.current.get(gid)
             if not track:
                 await ctx.send("❌ No track is currently playing in this server.")
+                return
+
+        bridge = getattr(getattr(self, "web_remote", None), "account_bridge", None)
+        if bridge:
+            try:
+                likes = await bridge.favorites(ctx.author.id)
+                if likes is not None:
+                    song_id = str(track.get("id") or track.get("songId") or "")
+                    action = "remove" if any(str(item.get("id")) == song_id for item in likes) else "add"
+                    await bridge.set_favorite(ctx.author.id, track, action)
+                    await ctx.send("Removed from juice.v liked songs." if action == "remove" else "Saved to juice.v liked songs.")
+                    return
+            except AccountError as error:
+                await ctx.send(f"juice.v sync failed: {error}")
                 return
 
         username = str(ctx.author.id)
@@ -1861,9 +1901,11 @@ class JuiceVault(commands.Cog):
     @jv.command(name="favorites", aliases=["favs", "likes"])
     async def favorites_cmd(self, ctx):
         """List your saved JuiceVault favorites."""
-        username = str(ctx.author.id)
-        bot_favs = getattr(self.bot, "_jv_data", {}).get("favorites", {})
-        user_list = bot_favs.get(username) or bot_favs.get(ctx.author.display_name.lower()) or bot_favs.get("default", [])
+        try:
+            user_list = await self._favorites_for_discord(ctx.author.id, ctx.author.display_name)
+        except AccountError as error:
+            await ctx.send(f"juice.v sync failed: {error}")
+            return
         if not user_list:
             await ctx.send("You don't have any saved favorites yet. Use `4jv favorite` while a track is playing!")
             return
@@ -1894,9 +1936,11 @@ class JuiceVault(commands.Cog):
             await ctx.send("JuiceVault is not running. Use `4jv start` first.")
             return
 
-        username = str(ctx.author.id)
-        bot_favs = getattr(self.bot, "_jv_data", {}).get("favorites", {})
-        user_list = bot_favs.get(username) or bot_favs.get(ctx.author.display_name.lower()) or bot_favs.get("default", [])
+        try:
+            user_list = await self._favorites_for_discord(ctx.author.id, ctx.author.display_name)
+        except AccountError as error:
+            await ctx.send(f"juice.v sync failed: {error}")
+            return
         if not user_list:
             await ctx.send("You don't have any saved favorites yet.")
             return

@@ -157,10 +157,18 @@ Default command prefix: `[p]` (e.g. `!jv` or `4jv`)
 
 ### Personal Favorites System
 ```text
-[p]jv favorite                    Save currently playing track to personal profile (alias: fav, like)
+[p]jv favorite                    Toggle a favorite in your connected juice.v account, or local profile
 [p]jv favorites                   List all saved personal favorites (alias: favs, likes)
-[p]jv playfav                     Queue and play a random track from personal favorites (alias: pf)
+[p]jv playfav [number|title|all]  Queue songs from your connected account or local favorites
+[p]jv linkaccount <code>          Link Discord using the code from Web Remote > Account > Garmin favorites
+[p]jv unlinkaccount               Disconnect your Discord identity from juice.v
 ```
+
+Sign in on the Web Remote with Google, Discord, or your juice.v password. In **Account > Garmin favorites**, choose **Link Discord for Garmin**, then run the displayed command from your own Discord account within five minutes. The link uses your Discord ID, not a display-name match. Garmin's play/save/remove commands and the Discord favorites commands then use your current juice.v likes. Website voice commands use the account signed into that browser directly.
+
+Changes made through Garmin are saved on juice.v; website changes are read on the next Garmin command. The remote refreshes its account library every 30 seconds while visible. An unavailable or expired linked account reports a sync error instead of using a different library. Local favorites remain separate. Disconnect through the account panel or `[p]jv unlinkaccount`.
+
+Discord-to-account links persist in Red Config. Account credentials stay in bot memory and survive cog reloads; after a full bot restart, refresh the signed-in Web Remote to restore the session. Signing out ends the account session used by Garmin.
 
 ### Garmin Voice AI Configuration
 ```text

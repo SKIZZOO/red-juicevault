@@ -9,7 +9,7 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
  try {
   const page = await browser.newPage({viewport:{width:1440,height:1000}});
   const errors=[], calls=[];
-  let handoffs=0, refreshes=0, failLike=false, requireRefresh=false;
+  let handoffs=0, refreshes=0, failLike=false, requireRefresh=false, linked=false;
   let likes=[{id:'song-1',title:'Synced song',artist:'Fixture'}, {id:'song-2',title:'Second song'}];
   const user={username:'alice',display_name:'Alice',avatar_url:'/cover.svg'};
   page.on('pageerror',e=>errors.push(e.message));
@@ -35,7 +35,16 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
    if(url.pathname==='/api/user/favorite') {
     const body=req.postDataJSON(); calls.push({path:url.pathname,body});
     if(failLike) {status=503;data={error:'Upstream unavailable'};}
-    else {likes=likes.filter(x=>x.id!==body.track.id);data={success:true};}
+    else {likes=likes.filter(x=>x.id!==body.track.id);if(body.action==='add')likes.unshift(body.track);data={success:true};}
+   }
+   if(url.pathname==='/api/user/garmin-link') {
+    if(req.method()==='POST') {
+     const body=req.postDataJSON();calls.push({path:url.pathname,body});
+     if(body.disconnect) {linked=false;data={ok:true};} else data={ok:true,code:'12345ABCDE',expires_in:300};
+    } else data={ok:true,members:linked?[{id:'111',name:'Alice Discord'}]:[]};
+   }
+   if(url.pathname==='/api/playback/playfav') {
+    calls.push({path:url.pathname,token:req.headers()['x-juicevault-account-token'],body:req.postDataJSON()});
    }
    if(url.pathname==='/api/queue/add') {const body=req.postDataJSON(); calls.push({path:url.pathname,body});data={success:true,added:body.tracks.length};}
    if(url.pathname==='/api/guilds') data={guilds:[]};
@@ -88,6 +97,28 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
   const batches=calls.filter(x=>x.path==='/api/queue/add');
   assert.deepEqual(batches.map(x=>x.body.tracks.length),[250,50]);
   assert.equal(batches[0].body.play_now,true);assert.equal(batches[1].body.play_now,false);
+  await page.evaluate(()=>openUserModal());
+  assert.equal(await page.locator('#garminLinkCode').isVisible(),false);
+  await page.getByRole('button',{name:'Link Discord for Garmin',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('garminLinkCode').textContent.includes('12345ABCDE'));
+  assert.equal(await page.locator('#garminLinkCode').isVisible(),true);
+  linked=true; // Discord's verified claim is exercised separately by Python integration tests.
+  await page.evaluate(()=>refreshGarminLink());
+  assert.ok((await page.locator('#garminLinkStatus').textContent()).includes('Alice Discord'));
+  assert.equal(await page.locator('#garminLinkCode').isVisible(),false);
+  await page.getByRole('button',{name:'Disconnect Garmin',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('garminDisconnectBtn').style.display==='none');
+  await page.evaluate(()=>{closeUserModal();currentState={track:{id:'voice-song',title:'Voice song'}};executeVoiceCommand('play my favorites')});
+  await page.waitForResponse(response=>response.url().includes('/api/playback/playfav'));
+  const voicePlay=calls.find(call=>call.path==='/api/playback/playfav');
+  assert.equal(voicePlay.token,'fixture-renewed');
+  assert.equal(voicePlay.body.item,'1');
+  for (const command of ['save this song','save this song','remove this song from favorites']) {
+   const done=page.waitForResponse(response=>response.url().includes('/api/user/favorite'));
+   await page.evaluate(command=>executeVoiceCommand(command),command);await done;
+   await page.waitForFunction(()=>!favoriteUpdatePending);
+  }
+  assert.deepEqual(calls.filter(call=>call.path==='/api/user/favorite').slice(-3).map(call=>call.body.action),['add','add','remove']);
   await page.waitForTimeout(5200);
   assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('vis-idle-focus-active')),false);
   await page.evaluate(()=>logoutUser());
@@ -102,6 +133,6 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
   fs.mkdirSync('audit/previews',{recursive:true});
   await page.evaluate(()=>{logoutUser();openUserModal();});
   await page.screenshot({path:'audit/previews/account-login.png',animations:'disabled'});
-  console.log('PASS: Google/Discord handoff, verified restoration, token renewal, authoritative likes, failed-write handling, 300-song playback, logout isolation, and no idle shrinking');
+  console.log('PASS: Google/Discord handoff, verified restoration, token renewal, authoritative likes, failed-write handling, 300-song playback, logout isolation, no idle shrinking, Garmin linking, and account-scoped voice favorites');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -29,6 +29,7 @@ from redbot.core.data_manager import cog_data_path
 
 from .network_safety import public_session, validate_media_url, validate_external_url
 
+from .account_bridge import AccountBridge
 from .account_client import (AccountError, account_headers, account_request, account_user,
                              account_login, account_refresh, account_likes, account_playlist, verified_tokens)
 
@@ -89,6 +90,7 @@ class JuiceVaultWebRemote:
             daily_history={},
             guild_stats={},
             favorites={},
+            garmin_account_links={},
             sessions={},
         )
         self.runner = None
@@ -124,6 +126,7 @@ class JuiceVaultWebRemote:
         self._vc_session_start = self.bot._jv_data.setdefault("vc_session_start", {})
         self._today_ips = self.bot._jv_data.setdefault("today_ips", set())
         self._recent_view_ips = {}
+        self.account_bridge = AccountBridge(self.config, self.bot._jv_data.setdefault("account_bridge_runtime", {}))
         self._current_day = None
         self._stats_dirty = False
         self._saver_task = None
@@ -368,6 +371,8 @@ class JuiceVaultWebRemote:
             app.router.add_get("/api/user/playlists", self._api_user_playlists)
             app.router.add_get("/api/user/playlist", self._api_user_playlist)
             app.router.add_post("/api/user/logout", self._api_user_logout)
+            app.router.add_get("/api/user/garmin-link", self._api_garmin_link)
+            app.router.add_post("/api/user/garmin-link", self._api_garmin_link)
             app.router.add_get("/api/shortcuts", self._api_shortcuts)
             app.router.add_get("/api/stream", self._api_stream)
             app.router.add_get("/api/channels", self._api_channels)
@@ -1024,7 +1029,7 @@ class JuiceVaultWebRemote:
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         response.headers["Server"] = "JuiceVault-Edge"
-        if request.path.startswith("/api/user/"):
+        if request.path.startswith("/api/user/") or request.headers.get("X-JuiceVault-Account-Token"):
             response.headers["Cache-Control"] = "private, no-store"
         return response
 
@@ -1875,8 +1880,15 @@ class JuiceVaultWebRemote:
             except Exception:
                 pass
 
-        bot_favs = getattr(self.bot, "_jv_data", {}).get("favorites", {})
-        user_list = bot_favs.get(username, [])
+        account_token = request.headers.get("X-JuiceVault-Account-Token", "")
+        if account_token:
+            try:
+                user_list = await account_likes(account_token)
+            except AccountError as error:
+                return self._account_error(error)
+        else:
+            bot_favs = getattr(self.bot, "_jv_data", {}).get("favorites", {})
+            user_list = bot_favs.get(username, [])
         if not user_list:
             return web.json_response({"error": "No favorites found"}, status=404)
 
@@ -1886,7 +1898,12 @@ class JuiceVaultWebRemote:
             if 0 <= idx < len(user_list):
                 selected = user_list[idx]
         elif target and str(target).lower() == "all":
-            main.manual_queues.setdefault(guild.id, []).extend(list(user_list))
+            queue = main.manual_queues.setdefault(guild.id, [])
+            if play_now:
+                queue[:0] = list(user_list)
+                await main._request_skip(guild.id, 1)
+            else:
+                queue.extend(user_list)
             await self.broadcast_state(guild.id)
             return web.json_response({"success": True, "message": f"Queued {len(user_list)} favorites"})
         elif target:
@@ -2828,6 +2845,31 @@ class JuiceVaultWebRemote:
             "data": fav_list[:200]
         })
 
+    async def _api_garmin_link(self, request):
+        if not await self._authenticate(request):
+            return web.json_response({"error": "Unauthorized"}, status=401)
+        token = request.headers.get("X-JuiceVault-Account-Token", "")
+        try:
+            if request.method == "GET":
+                ids = await self.account_bridge.status(token)
+                members = []
+                for uid in ids:
+                    member = self.bot.get_user(int(uid)) if uid.isdigit() else None
+                    members.append({"id": uid, "name": str(member) if member else uid})
+                return web.json_response({"ok": True, "members": members})
+            data = await request.json()
+            if not isinstance(data, dict):
+                raise ValueError()
+            if data.get("disconnect"):
+                await self.account_bridge.unlink_account(token)
+                return web.json_response({"ok": True})
+            code = await self.account_bridge.begin(token, request.cookies.get("jv_refresh", ""))
+            return web.json_response({"ok": True, "code": code, "expires_in": 300})
+        except AccountError as error:
+            return self._account_error(error)
+        except (ValueError, TypeError):
+            return web.json_response({"error": "Invalid link request"}, status=400)
+
     async def _api_user_auth(self, request):
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
@@ -2839,7 +2881,7 @@ class JuiceVaultWebRemote:
             return web.json_response({"error": "Invalid JSON"}, status=400)
         try:
             if data.get("refresh"):
-                session = await account_refresh(request.cookies.get("jv_refresh", ""))
+                session = await self.account_bridge.refresh(request.cookies.get("jv_refresh", ""))
             elif data.get("verifier"):
                 verifier = data["verifier"]
                 if not isinstance(verifier, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", verifier):
@@ -2851,13 +2893,15 @@ class JuiceVaultWebRemote:
                 session = await verified_tokens(tokens)
             elif data.get("token"):
                 token = str(data["token"])
-                session = {"accessToken": token, "user": await account_user(token)}
+                session = {"accessToken": token, "user": await account_user(token),
+                           "refreshToken": request.cookies.get("jv_refresh", "")}
             else:
                 login = str(data.get("login") or data.get("username") or "").strip()
                 password = data.get("password")
                 if not login or not isinstance(password, str) or not password:
                     return web.json_response({"error": "Login and password required"}, status=400)
                 session = await account_login(login, password)
+            self.account_bridge.remember(session, new_session=not data.get("refresh") and not data.get("token"))
             return self._account_response(request, session)
         except AccountError as error:
             return self._account_error(error)
@@ -2865,12 +2909,11 @@ class JuiceVaultWebRemote:
     async def _api_user_logout(self, request):
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
-        refresh = request.cookies.get("jv_refresh", "")
-        if refresh:
-            try:
-                await account_request("POST", "/user/auth/logout", body={"refreshToken": refresh})
-            except AccountError:
-                pass
+        try:
+            await self.account_bridge.revoke(request.headers.get("X-JuiceVault-Account-Token", ""),
+                                             request.cookies.get("jv_refresh", ""))
+        except AccountError:
+            pass
         response = web.json_response({"ok": True})
         response.del_cookie("jv_refresh", path="/api/user")
         return response

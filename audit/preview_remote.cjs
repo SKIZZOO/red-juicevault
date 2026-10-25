@@ -14,7 +14,7 @@ const state = {guild:{id:'123',name:'The Juice Lounge'}, voice_channel:'Listenin
   category:'all',category_label:'All tracks',queue_size:18,requested_size:2,volume:80,effect:'none',effects:[],categories:{},stats:{}};
 (async () => {
   const browser = await chromium.launch({headless:true});
-  for (const [name,width,height] of [['desktop',1440,1100],['phone',390,844],['tablet',900,1100]]) {
+  for (const [name,width,height] of [['desktop',1440,1100],['phone',390,844],['tablet',900,1100],['small-phone',320,844],['small-tablet',860,1100],['desktop-edge',1200,1100]]) {
     const page = await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -45,6 +45,9 @@ const state = {guild:{id:'123',name:'The Juice Lounge'}, voice_channel:'Listenin
     await page.goto('https://juicevault.test/',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(() => document.getElementById('trackTitle').textContent === 'Lucid Dreams');
     await page.screenshot({path:path.join(out,`${name}.png`),fullPage:true});
+    await page.screenshot({path:path.join(out,`topbar-${name}.png`),clip:{x:0,y:0,width,height:width>=860&&width<1200?125:80},animations:'disabled'});
+    assert.equal(await page.locator('#headerAccountIcon').isVisible(),true,`${name} account button icon`);
+    if(width>=860) assert.equal(await page.locator('.desktop-segment [title=Search] span').isVisible(),true,`${name} navigation labels`);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     assert.equal(overflow,false,`${name} horizontal overflow`);
     assert.deepEqual(errors,[],`${name} JavaScript errors`);

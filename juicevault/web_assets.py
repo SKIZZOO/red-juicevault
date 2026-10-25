@@ -3218,6 +3218,67 @@ HTML_INDEX = """<!DOCTYPE html>
     }
     @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } }
   </style>
+  <style id="topbarRefresh">
+    header.app-header { padding:0 28px; overflow:visible; min-height:76px; height:auto; background:rgba(12,12,18,.94); border-bottom:1px solid rgba(205,190,230,.1); }
+    .topbar-inner { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:28px; width:100%; max-width:1320px; margin:auto; min-width:0; }
+    .topbar-inner .header-brand { gap:10px; }
+    .topbar-mark { width:36px; height:36px; padding:5px; border:1px solid rgba(180,138,245,.28); border-radius:11px; background:linear-gradient(140deg,rgba(168,85,247,.18),rgba(168,85,247,.03)); flex-shrink:0; }
+    .topbar-mark svg { width:100%; height:100%; fill:#c8a7ff; }
+    .topbar-inner .brand-title { font-size:18px; letter-spacing:-.055em; line-height:1.15; }
+    .brand-period { color:var(--accent); }
+    .topbar-caption { margin-top:4px; color:#888297; font:500 8px 'JetBrains Mono',monospace; letter-spacing:.17em; }
+    .topbar-inner .header-nav-wrap { display:flex !important; justify-content:center; min-width:0; max-width:none; margin:0; }
+    .topbar-inner .desktop-segment { display:flex; width:auto; padding:0; gap:3px; background:none; border:0; box-shadow:none; backdrop-filter:none; }
+    .topbar-inner .segment-btn { display:inline-flex; align-items:center; gap:7px; padding:11px 10px; font-size:12px; background:transparent; border:0; border-radius:9px; color:#9e98ad; white-space:nowrap; }
+    .topbar-inner .segment-btn span { display:inline !important; }
+    .topbar-inner .segment-btn:hover { color:#f1eafa; background:rgba(255,255,255,.04); }
+    .topbar-inner .segment-btn.active { color:#dbbfff; background:rgba(168,85,247,.12); box-shadow:inset 0 -1px rgba(183,138,249,.22); }
+    .topbar-inner .header-meta { gap:8px; }
+    .topbar-inner .status-badge { height:38px; padding:0 10px; border-radius:10px; background:rgba(255,255,255,.025); border:1px solid rgba(203,190,225,.1); cursor:pointer; font-size:11px; color:#d3cddd; }
+    .topbar-inner .status-badge:hover { border-color:rgba(186,143,249,.4); background:rgba(168,85,247,.07); }
+    .topbar-inner .status-badge .icon-svg { width:15px; height:15px; }
+    .topbar-inner #guildBadge { display:inline-flex !important; max-width:160px; }
+    .topbar-inner #guildBadgeName { display:inline !important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:105px; }
+    .topbar-chevron { color:#80768e; font-size:15px; }
+    .topbar-connection { display:flex; align-items:center; gap:7px; color:#9992a6; font-size:10px; white-space:nowrap; margin-right:5px; }
+    .topbar-inner #connLabel { display:inline; font-family:inherit; }
+    .topbar-inner #btnResync { width:38px; padding:0; justify-content:center; color:#b6a7cb; }
+    .topbar-inner #headerUserBadge { border-color:rgba(174,127,240,.26); background:rgba(168,85,247,.07); max-width:170px; }
+    .topbar-inner #headerAccountIcon { display:inline-flex !important; }
+    .topbar-inner #headerAccountIcon[hidden] { display:none !important; }
+    .topbar-inner #headerUserAvatar[hidden], .topbar-account-icon[hidden] { display:none !important; }
+    .topbar-account-icon { display:inline-flex; align-items:center; color:#bda2dc; }
+    .topbar-inner #headerUserAvatar { display:block; width:22px; height:22px; border-radius:7px; object-fit:cover; }
+    .topbar-inner #headerUserName { display:inline; max-width:115px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .topbar-inner #voiceBadge { display:none !important; }
+    #garminLinkPanel { margin-top:16px; padding:14px; background:rgba(168,85,247,.045); border:1px solid rgba(183,147,235,.16); border-radius:13px; font-size:12px; line-height:1.6; }
+    #garminLinkStatus { color:var(--text-sub); margin:5px 0 10px; }
+    #garminLinkCode[hidden] { display:none; }
+    #garminLinkCode { display:block; padding:10px 12px; margin-top:10px; background:rgba(0,0,0,.25); border-radius:8px; color:#dec4ff; overflow-wrap:anywhere; font:12px 'JetBrains Mono',monospace; }
+    @media (min-width:860px) and (max-width:1199px) {
+      header.app-header { padding:12px 24px 9px; }
+      .topbar-inner { grid-template-columns:auto 1fr; gap:10px; }
+      .topbar-inner .header-meta { justify-content:flex-end; grid-column:2; grid-row:1; }
+      .topbar-inner .header-nav-wrap { grid-column:1 / -1; grid-row:2; border-top:1px solid rgba(255,255,255,.045); padding-top:6px; }
+      .topbar-inner .segment-btn { padding:9px 18px !important; }
+      .card-player-wrap { top:135px; }
+    }
+    @media (min-width:1200px) and (max-width:1399px) { .topbar-inner { gap:15px; } .topbar-inner .segment-btn { padding:10px 8px; } .topbar-connection { display:none; } }
+    @media (max-width:859px) {
+      header.app-header { padding:0 14px !important; min-height:64px; height:64px; overflow:visible; }
+      .topbar-inner { grid-template-columns:auto minmax(0,1fr); gap:10px; }
+      .topbar-inner .header-nav-wrap { display:none !important; }
+      .topbar-inner .header-meta { justify-content:flex-end; gap:6px !important; }
+      .topbar-inner .brand-title { font-size:17px; }
+      .topbar-mark { width:33px; height:33px; border-radius:10px; }
+      .topbar-caption { font-size:7px; }
+      .topbar-connection { margin-right:3px; }
+      .topbar-inner #connLabel, .topbar-inner #guildBadgeName, .topbar-chevron, .topbar-inner #headerUserName { display:none !important; }
+      .topbar-inner #guildBadge, .topbar-inner #btnResync, .topbar-inner #headerUserBadge { display:inline-flex !important; width:44px; height:44px; padding:0; justify-content:center; }
+      .topbar-inner #headerUserBadge { border-radius:12px; }
+    }
+    @media (max-width:359px) { .topbar-connection { display:none; } .topbar-inner .header-meta { gap:4px !important; } header.app-header { padding:0 10px !important; } }
+  </style>
 </head>
 <body>
   <div id="dynamicCoverBg" class="dynamic-cover-bg">
@@ -3229,27 +3290,13 @@ HTML_INDEX = """<!DOCTYPE html>
 
   <!-- Header -->
   <header class="app-header">
-    <div class="header-brand">
-      <div class="brand-logo-disc">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%"><defs><radialGradient id="vaultBase" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#1e1738"/><stop offset="55%" stop-color="#0f0c1c"/><stop offset="85%" stop-color="#07060d"/><stop offset="100%" stop-color="#020204"/></radialGradient><radialGradient id="hubDepth" cx="50%" cy="45%" r="55%"><stop offset="0%" stop-color="#281e4a"/><stop offset="70%" stop-color="#130e26"/><stop offset="100%" stop-color="#090712"/></radialGradient><linearGradient id="neonRim" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="30%" stop-color="#c084fc"/><stop offset="70%" stop-color="#a855f7"/><stop offset="100%" stop-color="#ec4899"/></linearGradient><linearGradient id="sheen1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#c084fc" stop-opacity="0.32"/><stop offset="50%" stop-color="#38bdf8" stop-opacity="0.06"/><stop offset="100%" stop-color="transparent"/></linearGradient><linearGradient id="sheen2" x1="100%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#a855f7" stop-opacity="0.32"/><stop offset="50%" stop-color="#ec4899" stop-opacity="0.06"/><stop offset="100%" stop-color="transparent"/></linearGradient><linearGradient id="waveBarGrad" x1="0%" y1="100%" x2="0%" y2="0%"><stop offset="0%" stop-color="#7c3aed"/><stop offset="45%" stop-color="#a855f7"/><stop offset="80%" stop-color="#c084fc"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient><linearGradient id="spindleRim" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#c084fc"/></linearGradient><filter id="coreGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="bloomGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="256" cy="256" r="246" fill="url(#vaultBase)"/><g fill="url(#neonRim)" opacity="0.9"><rect x="249" y="8" width="14" height="20" rx="3"/><rect x="249" y="484" width="14" height="20" rx="3"/><rect x="8" y="249" width="20" height="14" rx="3"/><rect x="484" y="249" width="20" height="14" rx="3"/><rect x="76" y="76" width="15" height="15" rx="3" transform="rotate(45 83.5 83.5)"/><rect x="421" y="76" width="15" height="15" rx="3" transform="rotate(45 428.5 83.5)"/><rect x="76" y="421" width="15" height="15" rx="3" transform="rotate(45 83.5 428.5)"/><rect x="421" y="421" width="15" height="15" rx="3" transform="rotate(45 428.5 428.5)"/><circle cx="363" cy="55" r="4.5"/><circle cx="149" cy="55" r="4.5"/><circle cx="363" cy="457" r="4.5"/><circle cx="149" cy="457" r="4.5"/><circle cx="55" cy="363" r="4.5"/><circle cx="55" cy="149" r="4.5"/><circle cx="457" cy="363" r="4.5"/><circle cx="457" cy="149" r="4.5"/></g><circle cx="256" cy="256" r="236" fill="none" stroke="url(#neonRim)" stroke-width="3.5" filter="url(#coreGlow)"/><g fill="none" stroke="rgba(255, 255, 255, 0.06)" stroke-width="1.3"><circle cx="256" cy="256" r="222"/><circle cx="256" cy="256" r="210"/><circle cx="256" cy="256" r="198" stroke="rgba(192, 132, 252, 0.16)" stroke-width="1.8"/><circle cx="256" cy="256" r="186"/><circle cx="256" cy="256" r="174"/><circle cx="256" cy="256" r="162" stroke="rgba(56, 189, 248, 0.14)" stroke-width="1.8"/><circle cx="256" cy="256" r="150"/></g><path d="M 256 256 L 115 65 A 225 225 0 0 1 200 38 Z" fill="url(#sheen1)"/><path d="M 256 256 L 397 447 A 225 225 0 0 1 312 474 Z" fill="url(#sheen2)"/><circle cx="256" cy="256" r="132" fill="url(#hubDepth)"/><circle cx="256" cy="256" r="132" fill="none" stroke="url(#neonRim)" stroke-width="3" filter="url(#coreGlow)"/><circle cx="256" cy="256" r="122" fill="none" stroke="rgba(255, 255, 255, 0.08)" stroke-width="1.2" stroke-dasharray="6 4"/><circle cx="256" cy="256" r="75" fill="#a855f7" opacity="0.22" filter="url(#bloomGlow)"/><g filter="url(#bloomGlow)"><rect x="174" y="214" width="18" height="84" rx="9" fill="url(#waveBarGrad)"/><rect x="208" y="174" width="18" height="164" rx="9" fill="url(#waveBarGrad)"/><rect x="247" y="136" width="18" height="240" rx="9" fill="url(#waveBarGrad)"/><rect x="286" y="174" width="18" height="164" rx="9" fill="url(#waveBarGrad)"/><rect x="320" y="214" width="18" height="84" rx="9" fill="url(#waveBarGrad)"/></g><circle cx="256" cy="256" r="24" fill="#080610" stroke="url(#spindleRim)" stroke-width="2.5" filter="url(#coreGlow)"/><circle cx="256" cy="256" r="10" fill="#38bdf8"/><circle cx="256" cy="256" r="4" fill="#ffffff"/></svg>
+    <div class="topbar-inner">
+      <div class="header-brand">
+        <div class="topbar-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="5" y="12" width="4" height="14" rx="2"/><rect x="14" y="6" width="4" height="20" rx="2"/><rect x="23" y="10" width="4" height="16" rx="2"/></svg></div>
+        <div><div class="brand-title">JuiceVault<span class="brand-period">.</span></div><div class="topbar-caption">WEB REMOTE</div></div>
       </div>
-      <div>
-        <div class="brand-title">JuiceVault</div>
-        <div class="brand-sub" style="font-size:0.62rem; color:var(--text-muted); font-family:'JetBrains Mono',monospace; line-height:1; margin-top:1px;">by <span style="color:#c084fc;">SKIZZOO</span> • domain by <span style="color:#38bdf8;">Spinti</span></div>
-      </div>
-      <span class="brand-tag">REMOTE</span>
-      <div class="header-visualizer-wave" id="headerVisualizerWave" title="Active audio wave indicator">
-        <span class="h-wave-bar"></span>
-        <span class="h-wave-bar"></span>
-        <span class="h-wave-bar"></span>
-        <span class="h-wave-bar"></span>
-        <span class="h-wave-bar"></span>
-      </div>
-    </div>
-
-    <!-- Desktop Navigation Pill Bar (Combined Pic 2 & Pic 3 in Header) -->
     <div class="header-nav-wrap">
-      <div class="segment-bar desktop-segment">
+      <nav class="segment-bar desktop-segment" aria-label="Main navigation">
         <button class="segment-btn active" onclick="switchTab('queue')" title="Queue">
           <svg class="icon-svg" style="width:14px;height:14px;" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
           <span>Queue</span>
@@ -3271,44 +3318,20 @@ HTML_INDEX = """<!DOCTYPE html>
           <span>Shortcuts</span>
         </button>
         <button class="segment-btn" onclick="switchTab('settings')" title="Settings">
-          <svg class="icon-svg" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg class="icon-svg" style="width:14px;height:14px;" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
           <span>Settings</span>
         </button>
-      </div>
+      </nav>
     </div>
 
-    <div class="header-meta">
-      <div class="status-badge header-user-badge" id="headerUserBadge" onclick="openUserModal()" title="JuiceVault.xyz Account — Tap to Connect">
-        <img id="headerUserAvatar" class="header-user-avatar" src="https://api.juicevault.xyz/favicon.ico" alt="Avatar">
-        <span id="headerUserName" style="max-width:88px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#fff;">Sign In</span>
+
+      <div class="header-meta">
+        <div class="topbar-connection" role="status" aria-label="Bot connection"><span class="status-dot" id="connDot"></span><span id="connLabel">Connecting</span></div>
+        <button class="status-badge topbar-server" id="guildBadge" onclick="openGuildModal()" title="Switch Discord server" aria-label="Switch Discord server"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span id="guildBadgeName">Select server</span><span class="topbar-chevron" aria-hidden="true">⌄</span></button>
+        <button class="status-badge resync-btn" id="btnResync" onclick="triggerManualResync()" title="Resync Live State with Bot" aria-label="Resync playback"><svg class="icon-svg resync-icon" id="resyncIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.6-2L20 8M4 16l2.3 3A7 7 0 0 0 18 17"/></svg></button>
+        <button class="status-badge header-user-badge" id="headerUserBadge" onclick="openUserModal()" title="Your juice.v account" aria-label="Your juice.v account"><span class="topbar-account-icon" id="headerAccountIcon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg></span><img id="headerUserAvatar" class="header-user-avatar" hidden alt="" onerror="this.hidden=true;document.getElementById('headerAccountIcon').hidden=false;"><span id="headerUserName">Connect account</span></button>
       </div>
-      <div class="status-badge" id="guildBadge" onclick="openGuildModal()" title="Current Discord Server — Tap to Switch" style="cursor:pointer; transition:border-color 0.15s, background 0.15s;">
-        <svg class="icon-svg" style="width:13px;height:13px;color:var(--accent);" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        <span id="guildBadgeName" style="max-width:96px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#fff;">Server</span>
-        <svg class="icon-svg" style="width:10px;height:10px;opacity:0.6;margin-left:-2px;" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
-      </div>
-      <div class="status-badge stats-badge" id="headerViewsBadge" onclick="openStatsModal()" title="View Live Traffic & Daily Usage">
-        <span class="telemetry-live-dot"></span>
-        <svg class="icon-svg" style="width:13px;height:13px;color:var(--accent);" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-        <span id="headerViewsCount" style="font-family:'JetBrains Mono',monospace;">--</span>
-        <span class="header-pill-sub" id="headerDailyCount">-- today</span>
-      </div>
-      <div class="status-badge" id="voiceBadge">
-        <svg class="icon-svg" style="width:14px;height:14px;" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-        <span id="vcLabel">Not Connected</span>
-      </div>
-      <div class="status-badge">
-        <span class="status-dot" id="connDot"></span>
-        <span id="connLabel" style="font-family:'JetBrains Mono',monospace;">Live</span>
-      </div>
-      <button class="status-badge resync-btn" id="btnResync" onclick="triggerManualResync()" title="Resync Live State with Bot">
-        <svg class="icon-svg resync-icon" id="resyncIcon" style="width:13px;height:13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="23 4 23 10 17 10"/>
-          <polyline points="1 20 1 14 7 14"/>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-        </svg>
-        <span>Resync</span>
-      </button>
+      <span id="voiceBadge" hidden><span id="vcLabel">Offline</span></span>
     </div>
   </header>
 
@@ -4489,6 +4512,15 @@ HTML_INDEX = """<!DOCTYPE html>
           <button class="btn-kinetic btn-flat" style="justify-content:center; color:var(--text-muted); padding:6px 10px;" onclick="logoutUser()">
             Log Out
           </button>
+        </div>
+        <div id="garminLinkPanel">
+          <strong>Garmin favorites</strong>
+          <div id="garminLinkStatus" role="status">Link your Discord identity to use these liked songs in voice commands.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-kinetic btn-flat" style="padding:8px 12px;" onclick="beginGarminLink()">Link Discord for Garmin</button>
+            <button class="btn-kinetic btn-flat" id="garminDisconnectBtn" style="display:none;padding:8px 12px;" onclick="disconnectGarmin()">Disconnect Garmin</button>
+          </div>
+          <code id="garminLinkCode" hidden></code>
         </div>
       </div>
 
@@ -7472,10 +7504,49 @@ HTML_INDEX = """<!DOCTYPE html>
     function openUserModal() {
       const sheet = document.getElementById('userSheet');
       if (sheet) sheet.classList.add('active');
+      if (currentJvUser) refreshGarminLink();
     }
     function closeUserModal() {
       const sheet = document.getElementById('userSheet');
       if (sheet) sheet.classList.remove('active');
+    }
+
+    async function refreshGarminLink() {
+      if (!currentJvUser) return;
+      const generation = accountGeneration;
+      try {
+        const data = await accountFetch('/api/user/garmin-link');
+        if (generation !== accountGeneration) return;
+        const members = data.members || [];
+        document.getElementById('garminLinkStatus').textContent = members.length
+          ? 'Synced with juice.v for ' + members.map(member => member.name).join(', ') + '. Garmin reads your current likes and saves changes on juice.v.'
+          : 'Link your Discord identity once. Garmin will use your juice.v liked songs for play, save, and remove commands.';
+        document.getElementById('garminDisconnectBtn').style.display = members.length ? 'inline-flex' : 'none';
+        if (members.length) document.getElementById('garminLinkCode').hidden = true;
+      } catch (error) { document.getElementById('garminLinkStatus').textContent = error.message; }
+    }
+    async function beginGarminLink() {
+      try {
+        const data = await accountFetch('/api/user/garmin-link', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+        const code = document.getElementById('garminLinkCode');
+        code.hidden = false;
+        code.textContent = '[p]jv linkaccount ' + data.code;
+        document.getElementById('garminLinkStatus').textContent = "Run this command from your own Discord account using your bot's prefix in place of [p]. The code expires in 5 minutes. This lets Garmin read and update your juice.v liked songs. Reopen this panel after linking.";
+      } catch (error) { document.getElementById('garminLinkStatus').textContent = error.message; }
+    }
+    async function disconnectGarmin() {
+      try {
+        await accountFetch('/api/user/garmin-link', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({disconnect:true}) });
+        document.getElementById('garminLinkCode').hidden = true;
+        await refreshGarminLink();
+      } catch (error) { showToast(error.message); }
+    }
+    async function playGarminFavorite(item = '1') {
+      if (!currentJvUser) { openUserModal(); showToast('Sign in to juice.v to play your liked songs'); return; }
+      try {
+        await accountFetch('/api/playback/playfav', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({item, play_now:true, guild_id:currentGuildId}) });
+        showToast('Playing from your juice.v liked songs');
+      } catch (error) { showToast(error.message); }
     }
 
     function cancelJuiceVaultLogin() {
@@ -7749,7 +7820,7 @@ HTML_INDEX = """<!DOCTYPE html>
       }
 
       const headerAvatar = document.getElementById('headerUserAvatar');
-      if (headerAvatar && user.avatar_url) headerAvatar.src = user.avatar_url;
+      if (headerAvatar && user.avatar_url) { headerAvatar.src = user.avatar_url; headerAvatar.hidden = false; document.getElementById('headerAccountIcon').hidden = true; }
       const headerName = document.getElementById('headerUserName');
       if (headerName) headerName.innerText = `@${user.username || user.display_name || 'User'}`;
 
@@ -7768,6 +7839,8 @@ HTML_INDEX = """<!DOCTYPE html>
       localStorage.removeItem('jv_username');
       localStorage.removeItem('jv_user');
       localStorage.removeItem('jv_likes');
+      document.getElementById('garminLinkCode').hidden = true;
+      document.getElementById('garminLinkStatus').textContent = '';
 
       const profileView = document.getElementById('userProfileView');
       const loginForm = document.getElementById('userLoginForm');
@@ -7788,9 +7861,10 @@ HTML_INDEX = """<!DOCTYPE html>
       }
 
       const headerAvatar = document.getElementById('headerUserAvatar');
-      if (headerAvatar) headerAvatar.src = 'https://api.juicevault.xyz/favicon.ico';
+      if (headerAvatar) { headerAvatar.hidden = true; headerAvatar.removeAttribute('src'); }
+      document.getElementById('headerAccountIcon').hidden = false;
       const headerName = document.getElementById('headerUserName');
-      if (headerName) headerName.innerText = 'Sign In';
+      if (headerName) headerName.innerText = 'Connect account';
 
       loadJuiceVaultPlaylists();
       renderSettingsUI();
@@ -10279,17 +10353,18 @@ HTML_INDEX = """<!DOCTYPE html>
         playSiriChime();
         const favTarget = playFavMatch[1] ? playFavMatch[1].trim() : '1';
         setFeedback(`Garmin: Playing Favorite ${favTarget || '1'}`);
-        action('playfav', { item: favTarget || '1', play_now: true });
+        playGarminFavorite(favTarget || '1');
         return;
       }
 
       // Favorite / Like Toggle
       if (clean.includes('favorite') || clean.includes('like') || clean.includes('love this song') || clean.includes('save this song') || clean.includes('add to favorites') || clean.includes('star this song')) {
         playSiriChime();
-        setFeedback('Garmin: Toggle Favorite');
-        if (typeof toggleCurrentSongFavorite === 'function') {
-          toggleCurrentSongFavorite();
-        }
+        const remove = ['remove', 'delete', 'unfavorite', 'un-favorite', 'dislike', 'disown'].some(word => clean.includes(word));
+        setFeedback(remove ? 'Garmin: Remove from juice.v' : 'Garmin: Save to juice.v');
+        const track = currentState && currentState.track;
+        if (track) saveAccountFavorite(track, remove ? 'remove' : 'add');
+        else showToast('No track is currently playing');
         return;
       }
 

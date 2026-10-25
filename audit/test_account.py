@@ -102,7 +102,7 @@ class AccountTests(unittest.IsolatedAsyncioTestCase):
         async def handoff(method, path, body):
             self.assertEqual(path, '/user/auth/handoff'); return replies.pop(0)
         sessions = []
-        obj = NS(_authenticate=lambda req: result(True),
+        obj = NS(_authenticate=lambda req: result(True), account_bridge=NS(remember=lambda session, **kw: None),
                  _account_response=lambda req, session: sessions.append(session) or session)
         method = remote('_api_user_auth', re=re, AccountError=self.error, account_request=handoff,
                         verified_tokens=self.env['verified_tokens'])

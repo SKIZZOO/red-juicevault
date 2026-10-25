@@ -85,7 +85,9 @@ function sendState() { socket.send(JSON.stringify({type:'state_update',data:snap
       return audio.src.includes('p=session-4') && !audio.paused && audio.currentTime>3.2;
     });
     const before=requests.length;
+    const freshAudio = page.waitForResponse(response=>new URL(response.url()).pathname==='/api/stream');
     await page.locator('#btnResync').click();
+    await freshAudio;
     await page.waitForFunction(()=>!document.getElementById('liveAudio').paused && document.getElementById('liveAudio').currentTime>3.2);
     assert.ok(requests.length>before,'Resync must request fresh audio');
     assert.equal(await page.locator('#timeElapsed').textContent().then(t=>t==='0:00'),false);
