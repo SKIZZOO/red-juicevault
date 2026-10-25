@@ -29,6 +29,7 @@ from redbot.core.data_manager import cog_data_path
 
 from .network_safety import public_session, validate_media_url, validate_external_url
 
+from .assistant import HELP, parse_command, execute_command
 from .account_bridge import AccountBridge
 from .account_client import (AccountError, account_headers, account_request, account_user,
                              account_login, account_refresh, account_likes, account_playlist, verified_tokens)
@@ -353,6 +354,7 @@ class JuiceVaultWebRemote:
                 add_route("/api/playback/playfav", self._api_playfav)
                 add_route("/api/playback/persona", self._api_persona)
 
+            app.router.add_post("/api/voice/command", self._api_voice_command)
             app.router.add_post("/api/category", self._api_category)
             app.router.add_get("/api/category/tracks", self._api_category_tracks)
             app.router.add_get("/api/queue", self._api_queue)
@@ -1857,6 +1859,39 @@ class JuiceVaultWebRemote:
             main.set_guild_volume(guild.id, vol / 100.0)
         await self.broadcast_state(guild.id)
         return web.json_response({"success": True, "volume": vol})
+
+    async def _api_voice_command(self, request):
+        if not await self._authenticate(request):
+            return web.json_response({"error": "Unauthorized"}, status=401)
+        guild = self._resolve_guild(request)
+        main = self._get_main_cog()
+        if not guild or not main:
+            return web.json_response({"error": "Select an available Discord server first."}, status=404)
+        try:
+            data = await request.json()
+        except Exception:
+            return web.json_response({"error": "Invalid JSON"}, status=400)
+        text = data.get("text") if isinstance(data, dict) else None
+        if not isinstance(text, str) or not text.strip() or len(text) > 500:
+            return web.json_response({"error": "Enter a command of 1 to 500 characters."}, status=400)
+        intent = parse_command(text)
+        if intent is None:
+            return web.json_response({"ok": False, "message": "I did not understand that request. " + HELP})
+        try:
+            # Identity comes exclusively from the verified account token, never a body user ID.
+            result = await asyncio.wait_for(execute_command(main, guild, intent,
+                account_token=request.headers.get("X-JuiceVault-Account-Token", "")), timeout=20)
+        except AccountError as error:
+            return self._account_error(error)
+        except asyncio.TimeoutError:
+            return web.json_response({"ok": False, "message": "That request took too long. Check playback before retrying."})
+        except Exception:
+            return web.json_response({"ok": False, "message": "I could not finish that command. Check the bot connection and try again."})
+        try:
+            await asyncio.wait_for(self.broadcast_state(guild.id), timeout=3)
+        except Exception:
+            pass
+        return web.json_response(result)
 
     async def _api_playfav(self, request):
         if not await self._authenticate(request):

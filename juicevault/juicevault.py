@@ -1821,7 +1821,7 @@ class JuiceVault(commands.Cog):
         await self.web_remote.account_bridge.unlink_discord(ctx.author.id)
         await ctx.send("Your Discord account is disconnected from juice.v. Garmin will use your local favorites.")
 
-    async def _update_discord_favorite(self, discord_id, track, display_name="", *, toggle=True):
+    async def _update_discord_favorite(self, discord_id, track, display_name="", *, toggle=True, desired=None):
         """Save for the authenticated Discord identity; shared panel saves are idempotent."""
         lock = getattr(self.bot, "_jv_favorite_lock", None)
         if lock is None:
@@ -1834,7 +1834,9 @@ class JuiceVault(commands.Cog):
                 likes = await bridge.favorites(discord_id)
                 if likes is not None:
                     exists = any(str(item.get("id")) == track_id for item in likes)
-                    if exists and not toggle:
+                    if desired is not None and exists == desired:
+                        return {"added": desired, "already_saved": exists, "title": title, "source": "juice.v"}
+                    if exists and not toggle and desired is None:
                         return {"added": True, "already_saved": True, "title": title, "source": "juice.v"}
                     action = "remove" if exists else "add"
                     if not await bridge.set_favorite(discord_id, track, action):
@@ -1847,7 +1849,9 @@ class JuiceVault(commands.Cog):
             index = next((i for i, item in enumerate(items)
                           if (track_id and str(item.get("id")) == track_id)
                           or (not track_id and str(item.get("title", "")).casefold() == title.casefold())), None)
-            if index is not None and not toggle:
+            if desired is not None and (index is not None) == desired:
+                return {"added": desired, "already_saved": index is not None, "title": title, "source": "local"}
+            if index is not None and not toggle and desired is None:
                 return {"added": True, "already_saved": True, "title": title, "source": "local"}
             added = index is None
             if added:

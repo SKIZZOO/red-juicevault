@@ -162,21 +162,14 @@ class GarminTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_actual_voice_play_branch_reads_linked_account_library(self):
         await self.pair()
-        tree = ast.parse((ROOT/'juicevault/voice_recognition.py').read_text(encoding='utf-8'))
-        branch = next(node for node in ast.walk(tree) if isinstance(node,ast.If) and isinstance(node.test,ast.Name) and node.test.id=='is_play_fav')
-        wrapper = ast.parse('async def run(self,user_id,user_name,guild,persona,text): pass').body[0]
-        wrapper.body = branch.body
-        async def speech(*args,**kwargs): pass
-        env = {'asyncio':asyncio,'AccountError':AccountError,'get_persona_response':lambda *a,**k:'Ready', 'speak_in_voice':speech}
-        exec(compile(ast.fix_missing_locations(ast.Module(body=[wrapper],type_ignores=[])),'voice-branch','exec'),env)
+        from test_assistant import execute, parse
         played=[]
-        cog=NS(web_remote=NS(account_bridge=self.bridge),bot=NS(_jv_data={'favorites':{'default':[{'id':'wrong'}]}}))
+        cog=NS(web_remote=NS(account_bridge=self.bridge),bot=NS(_jv_data={'favorites':{'default':[{'id':'wrong'}]}}),
+               current={},tasks={1:NS(done=lambda:False)},manual_queues={},_request_skip=lambda gid:result(True))
         read=extracted('juicevault.py','_favorites_for_discord')
-        cog._favorites_for_discord=lambda uid,name:read(cog,uid,name)
-        engine=NS(cog=cog,_unlock_session=lambda:None,_notify=lambda *args:result(None),
-                  _play_track_now=lambda guild,track:result(played.append(track)))
-        await env['run'](engine,111,'Alice',object(),'natural','play my favorites')
-        await asyncio.sleep(0)
-        self.assertEqual(played[0]['id'],'song-1')
+        cog._favorites_for_discord=lambda uid:read(cog,uid)
+        response=await execute(cog,NS(id=1,voice_client=object()),parse('play my favorites'),discord_user_id=111)
+        self.assertTrue(response['ok'])
+        self.assertEqual(cog.manual_queues[1][0]['id'],'song-1')
 
 if __name__=='__main__': unittest.main(verbosity=2)

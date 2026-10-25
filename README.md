@@ -28,49 +28,40 @@ Whether streaming from the 3,720+ track unreleased Juice WRLD catalog, queuing Y
 
 ---
 
-## Architectural Showcase
+## Web Remote Showcase
 
-### Desktop Web Remote Interface
-A glassmorphic, kinetic dark dashboard with real-time WebSocket state synchronization, queue management, visualizer engine, and hardware controls.
+These are browser screenshots of the current application, captured with demo queue data and custom placeholder artwork. They show the real interface; they are not concept renders or live Discord sessions.
 
-<p align="center">
-  <img src="docs/remote-showcase.png" alt="JuiceVault Desktop Web Remote Dashboard" width="100%">
-</p>
+### Desktop remote
+Control playback, browse the queue, and manage requests from the same page.
 
-### Listen Together & Mobile Progressive Web App
-Sub-30ms phase-locked audio streaming directly to browser clients with lockscreen media session integration and low-latency hardware volume adjustment.
+![Desktop remote](docs/remote-desktop.jpg)
 
-<p align="center">
-  <img src="docs/mobile-listen-together.png" alt="JuiceVault Mobile PWA and Listen Together" width="460">
-</p>
+### Garmin assistant
+Type a command or enable your microphone. Garmin reports what happened, asks for clarification when a request is ambiguous, and explains connection failures. Discord and browser controls share the same music command handler.
 
-### Garmin AI Voice Assistant & 4 Neural Personas
-Hands-free voice recognition in Discord channels powered by Whisper STT, Siri harmonic acoustic cues, 0ms RAM PCM playback cache, and 4 distinct Azure Neural personalities.
+![Garmin assistant on desktop](docs/garmin-assistant.jpg)
+
+### Mobile player and assistant
+The player and typed assistant also work on a phone-sized screen.
 
 <p align="center">
-  <img src="docs/voice-assistant-showcase.png" alt="Garmin Voice AI Engine and Neural Personas" width="100%">
+  <img src="docs/remote-mobile.jpg" alt="Mobile player" width="340">
+  <img src="docs/garmin-mobile.jpg" alt="Mobile Garmin assistant" width="340">
 </p>
 
-### Hardware DSP Equalizer & Audio Engine
-Real-time 8-preset audio filtering graph applying 8D orbital spatial panning, dynamic Bass Boost, Nightcore acceleration, Slowed lo-fi decay, and Sub-Bass rumble simultaneously across Discord and browser streams.
+### Settings and audio effects
+Streaming stability, appearance, account linking, and storage have separate settings sections. Choose audio effects from the player.
 
-<p align="center">
-  <img src="docs/dsp-equalizer-showcase.png" alt="DSP Audio Engine and Equalizer Presets" width="100%">
-</p>
+![Remote settings](docs/remote-settings.jpg)
+![Audio equalizer](docs/audio-equalizer.jpg)
 
-### 50 Meme Soundboard with Dynamic Music Ducking
-Instantaneous soundboard execution with automatic 18% background music ducking and private local auditioning.
+### Connect your juice.v account
+Use the official Google or Discord sign-in handoff, or your juice.v credentials. Link your Discord identity to let Garmin read and update your account's liked songs.
 
-<p align="center">
-  <img src="docs/soundboard-showcase.png" alt="50 Meme Soundboard Grid" width="100%">
-</p>
+![Account connection](docs/account-sync.jpg)
 
-### System Architecture & Security Pipeline
-End-to-end integration diagram illustrating Cloudflare Zero-Trust tunneling, anti-scanner WAF protection, local faster-whisper speech recognition, and Red-DiscordBot audio streaming.
-
-<p align="center">
-  <img src="docs/architecture-overview.png" alt="System Architecture and Network Security Pipeline" width="100%">
-</p>
+Reproduce the captures with `node audit/capture_showcase.cjs audit/remote-preview.html docs` after emitting `HTML_INDEX` from `juicevault/web_assets.py`. The capture script uses isolated demo API responses and checks desktop/mobile command feedback, failures, and duplicate submission handling.
 
 ---
 
@@ -88,7 +79,7 @@ End-to-end integration diagram illustrating Cloudflare Zero-Trust tunneling, ant
   - `mommy`: Confident, melodic British cadence (Microsoft Sonia Neural, -6Hz pitch, -2% rate).
   - `rude`: Sarcastic, sharp tsundere assistant (Microsoft Aria Neural, +8Hz pitch, +4% rate).
   - `natural`: Neutral, clean studio voice for professional broadcast (Microsoft Jenny Neural, 0Hz, 0%).
-- **0ms RAM PCM Pre-Warming**: Over 105 core system phrases, volume levels, and error states are pre-synthesized into raw 48kHz 16-bit stereo PCM in memory at startup, eliminating TTS generation delays.
+- **Cached Voice Responses**: Over 105 core system phrases, volume levels, and error states are pre-synthesized into raw 48kHz 16-bit stereo PCM in memory at startup, eliminating TTS generation delays.
 - **Dynamic 18% Music Ducking & Lossless FIFO Queue**: Background music ducks smoothly to 18% during assistant speech and soundboard triggers, restored automatically via a non-blocking queue.
 - **Multi-Tier Speech Recognition**:
   - *Tier 1*: Offline local `faster-whisper` running on CPU/RAM with zero API costs.
@@ -98,7 +89,7 @@ End-to-end integration diagram illustrating Cloudflare Zero-Trust tunneling, ant
 
 ### [REMOTE] Mobile PWA & Real-Time Web Gateway
 - **OriginKit & Kinetics UI Design**: Pure SVG iconography, zero emojis, dark zinc/obsidian surfaces, and physics-based tactile transitions.
-- **Sub-30ms Listen Together Audio Sync**: Phase-Locked Loop (PLL) engine streams active Discord voice audio directly to web browsers in synchronized lockstep.
+- **Listen Together Audio Sync**: Streams active Discord voice audio to the browser with buffering and drift correction. Actual latency depends on the browser, connection, and streaming stability setting.
 - **Mobile Lock Screen Integration**: Complete `MediaSession` API support allows track scrubbing, play, pause, and skips directly from the iOS Dynamic Island, Android notification shade, or Bluetooth accessories.
 - **Interactive Queue Controller**: Reorder, jump, prioritize, or purge items from active playback and user-submitted requests.
 - **Audio-Reactive Visualizer Engine**: Canvas-driven visualizer featuring Aurora Waves, Quantum Starfield, Retro Synthwave Grid, and Analog Dual VU ballistic meters.
@@ -171,6 +162,25 @@ Changes made through Garmin are saved on juice.v; website changes are read on th
 Discord-to-account links persist in Red Config. Account credentials stay in bot memory and survive cog reloads; after a full bot restart, refresh the signed-in Web Remote to restore the session. Signing out ends the account session used by Garmin.
 
 The Discord player includes a **❤️** button to favorite the current song. It saves privately for the person who clicks it, using their linked juice.v account or their local favorites. Clicking an already-saved song confirms it is saved; the shared button does not remove it. The text `jv favorite` command continues to toggle a favorite.
+
+### Talking to Garmin
+
+Open **Garmin** on the web player to type a request or enable the microphone. For microphone commands, say “Garmin” first. In Discord, enable voice commands with `jv vc on` while the bot is connected to your voice channel.
+
+| Request | Result |
+| --- | --- |
+| “Can you pause the music please?” | Pauses the current player and confirms the result |
+| “Skip ten seconds” / “go back twenty seconds” | Seeks within the current song |
+| “Skip ten songs” | Advances the queue by ten tracks |
+| “Jump to one minute and thirty seconds” | Seeks to 1:30 |
+| “Set volume to fifty percent” | Sets the server's playback volume |
+| “What is playing?” | Reads the current song |
+| “Play Righteous” | Finds a song in the archive; Discord can fall back to YouTube |
+| “Save this song” / “remove this song from favorites” | Sets the favorite state for your account |
+| “Play all my favorites” | Queues your liked songs |
+| “Help” | Lists supported requests |
+
+Ambiguous requests such as “skip ten” ask you to include **tracks** or **seconds**. Unsupported or combined commands receive guidance instead of triggering a partial substring match. Garmin is a music assistant, not a general chat model. Typed commands do not require a speech provider or a new paid AI service. See [assistant reliability notes](audit/ASSISTANT_FIX.md) for implementation and test limits.
 
 ### Garmin Voice AI Configuration
 ```text

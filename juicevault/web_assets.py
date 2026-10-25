@@ -3523,9 +3523,9 @@ HTML_INDEX = """<!DOCTYPE html>
               <svg class="icon-svg" style="width:14px;height:14px;" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
               <span>Lyrics</span>
             </button>
-            <button class="btn-kinetic btn-flat" id="voiceCmdBtn" onclick="toggleVoiceRecognition()" title="Voice Commands (Hands-Free Control)">
+            <button class="btn-kinetic btn-flat" id="voiceCmdBtn" onclick="openAssistant()" title="Garmin assistant: type or speak a command">
               <svg class="icon-svg" style="width:14px;height:14px;" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-              <span id="voiceCmdBtnLabel">Voice</span>
+              <span id="voiceCmdBtnLabel">Garmin</span>
             </button>
             <button class="btn-kinetic btn-flat" id="userBtn" onclick="openUserModal()">
               <svg class="icon-svg" style="width:14px;height:14px;" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -4943,6 +4943,7 @@ HTML_INDEX = """<!DOCTYPE html>
         Close
       </button>
     </div>
+  </div>
   <!-- Hands-Free Voice Control HUD -->
   <div class="voice-cmd-hud" id="voiceCmdHud" style="display:none;">
     <div class="voice-hud-header">
@@ -4967,13 +4968,35 @@ HTML_INDEX = """<!DOCTYPE html>
     </div>
     <div class="voice-hud-hints">
       <span class="voice-hint-pill" onclick="triggerVoiceHint('skip')">"Garmin Skip"</span>
-      <span class="voice-hint-pill" onclick="triggerVoiceHint('skip 10')">"Garmin +10s"</span>
+      <span class="voice-hint-pill" onclick="triggerVoiceHint('skip ten seconds')">"Garmin +10s"</span>
       <span class="voice-hint-pill" onclick="triggerVoiceHint('pause')">"Garmin Pause"</span>
       <span class="voice-hint-pill" onclick="triggerVoiceHint('play')">"Garmin Play"</span>
       <span class="voice-hint-pill" onclick="triggerVoiceHint('volume 80')">"Garmin Vol 80"</span>
       <span class="voice-hint-pill" onclick="triggerVoiceHint('resync')">"Garmin Resync"</span>
       <span class="voice-hint-pill" onclick="triggerVoiceHint('shuffle')">"Garmin Shuffle"</span>
     </div>
+  </div>
+
+  <div id="assistantSheet" class="sheet-backdrop" onclick="if(event.target===this) closeAssistant()">
+    <section role="dialog" aria-modal="true" aria-labelledby="assistantTitle" style="width:min(520px,calc(100vw - 28px));margin:auto;background:var(--bg-card,#17141f);border:1px solid var(--border, #393047);border-radius:24px;padding:26px;box-shadow:0 24px 100px #0008;max-height:85dvh;overflow:auto;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
+        <div><div style="font-size:10px;letter-spacing:2px;color:var(--accent);">JUICEVAULT ASSISTANT</div><h2 id="assistantTitle" style="margin:8px 0;">Hey, Garmin.</h2></div>
+        <button class="btn-kinetic btn-flat" onclick="closeAssistant()" aria-label="Close assistant">Close</button>
+      </div>
+      <p style="color:var(--text-sub);font-size:13px;line-height:1.6;">Your music, in your words. Type a request or enable your microphone and say “Garmin” followed by a command.</p>
+      <div id="assistantReply" role="status" aria-live="polite" style="padding:18px;border-radius:14px;background:var(--accent-muted,#291e3c);line-height:1.6;margin:20px 0;">Ready when you are. Try “rewind twenty seconds” or “what is playing?”</div>
+      <form onsubmit="event.preventDefault();executeVoiceCommand(document.getElementById('assistantInput').value);" style="display:flex;gap:8px;">
+        <input id="assistantInput" aria-label="Command for Garmin" placeholder="Ask Garmin to…" maxlength="500" required autocomplete="off" style="min-width:0;flex:1;background:#101016;color:var(--text-main,#fff);border:1px solid var(--border,#393047);border-radius:12px;padding:13px;font:inherit;">
+        <button id="assistantSend" class="btn-kinetic" type="submit" style="padding:12px 16px;background:var(--accent);color:#fff;border:0;border-radius:12px;font:inherit;font-weight:600;cursor:pointer;">Send</button>
+      </form>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;">
+        <button class="btn-kinetic btn-flat" onclick="executeVoiceCommand('what is playing')">Now playing</button>
+        <button class="btn-kinetic btn-flat" onclick="executeVoiceCommand('rewind twenty seconds')">Rewind 20s</button>
+        <button class="btn-kinetic btn-flat" onclick="executeVoiceCommand('help')">Commands</button>
+      </div>
+      <button class="btn-kinetic btn-flat" onclick="toggleVoiceRecognition()">Toggle microphone</button>
+      <p style="font-size:11px;color:var(--text-sub);line-height:1.6;">Commands control the selected Discord server. Favorites use your connected juice.v account. Microphone support depends on your browser.</p>
+    </section>
   </div>
 
   <audio id="liveAudio" crossorigin="anonymous" preload="auto" playsinline style="display:none;"></audio>
@@ -10361,6 +10384,7 @@ HTML_INDEX = """<!DOCTYPE html>
         }
       }
       if (fb && statusText) fb.innerText = statusText;
+      if (statusText && !assistantBusy) document.getElementById('assistantReply').textContent = statusText;
       if (btn) {
         btn.classList.toggle('voice-active', isListening || voiceHandsFreeMode);
       }
@@ -10436,234 +10460,57 @@ HTML_INDEX = """<!DOCTYPE html>
       } catch (e) {}
     }
 
-    function executeVoiceCommand(text) {
-      const fb = document.getElementById('voiceFeedback');
-      const setFeedback = (msg) => { if (fb) fb.innerText = msg; };
-
-      const clean = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
-      if (!clean) {
-        setFeedback('Garmin is listening... Say your command!');
-        playSiriChime();
-        return;
+    function openAssistant() {
+      document.getElementById('assistantSheet').classList.add('active');
+      document.getElementById('assistantInput').focus();
+    }
+    function closeAssistant() {
+      document.getElementById('assistantSheet').classList.remove('active');
+    }
+    document.addEventListener('keydown', event => {
+      const dialog = document.getElementById('assistantSheet');
+      if (event.key === 'Tab' && dialog.classList.contains('active')) {
+        const controls = Array.from(dialog.querySelectorAll('button:not(:disabled),input'));
+        const first = controls[0], last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
-
-      // Resync / Reconnect / Refresh state
-      if (clean === 'resync' || clean === 'sync' || clean === 'refresh' || clean === 'reconnect' || clean.includes('resync') || clean.includes('sync state')) {
-        playSiriChime();
-        setFeedback('Garmin: Resyncing State...');
-        triggerManualResync();
-        return;
+      if (event.key === 'Escape' && document.getElementById('assistantSheet').classList.contains('active')) {
+        closeAssistant(); document.getElementById('voiceCmdBtn').focus();
       }
-
-      // Persona: Anime & VTuber
-      if (clean.includes('anime') || clean.includes('vtuber') || clean.includes('v-tuber') || clean.includes('uwu') || clean.includes('girl voice')) {
-        playSiriChime();
-        setFeedback('Garmin: Anime Persona');
-        action('persona', { persona: 'anime' });
-        showToast('Garmin: Switched to Anime persona ✨');
-        return;
+    });
+    let assistantBusy = false;
+    async function executeVoiceCommand(text) {
+      const command = String(text || '').trim();
+      const feedback = message => {
+        document.getElementById('assistantReply').textContent = message;
+        const hud = document.getElementById('voiceFeedback');
+        if (hud) hud.textContent = message;
+      };
+      if (!command) { feedback('Enter a command or enable the microphone to speak.'); return; }
+      if (assistantBusy) { showToast('Garmin is finishing your previous command.'); return; }
+      assistantBusy = true;
+      document.getElementById('assistantSend').disabled = true;
+      feedback('Working on “' + command + '”…');
+      const controller = new AbortController();
+      const deadline = setTimeout(() => controller.abort(), 25000);
+      try {
+        const data = await accountFetch('/api/voice/command', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({text:command}), signal:controller.signal
+        });
+        feedback(data.message || 'No reply was received. Check the bot connection and try again.');
+        if (data.needs_account) openUserModal();
+        if (data.library_changed) refreshJuiceVaultLikes().catch(() => {});
+        if (data.ok && /^(?:garmin[, ]+)?(?:resync|sync|reconnect)$/i.test(command)) triggerManualResync();
+        showToast(data.message || 'Garmin could not finish that command.');
+      } catch (error) {
+        feedback(error.name === 'AbortError' ? 'The request timed out. Check playback before retrying.' : 'Command failed: ' + (error.message || 'Check your connection and try again.'));
+      } finally {
+        clearTimeout(deadline);
+        assistantBusy = false;
+        document.getElementById('assistantSend').disabled = false;
       }
-
-      // Persona: Dommy Mommy
-      if (clean.includes('mommy') || clean.includes('dommy')) {
-        playSiriChime();
-        setFeedback('Garmin: Mommy Persona');
-        action('persona', { persona: 'mommy' });
-        showToast('Garmin: Switched to Dommy Mommy persona 💋');
-        return;
-      }
-
-      // Persona: Rude & Tsundere
-      if (clean.includes('rude') || clean.includes('tsundere') || clean.includes('mean') || clean.includes('toxic') || clean.includes('brat')) {
-        playSiriChime();
-        setFeedback('Garmin: Rude Persona');
-        action('persona', { persona: 'rude' });
-        showToast('Garmin: Switched to Rude / Tsundere persona 💢');
-        return;
-      }
-
-      // Persona: Natural Assistant
-      if (clean.includes('natural') || clean.includes('normal') || clean.includes('default assistant') || clean.includes('default voice')) {
-        playSiriChime();
-        setFeedback('Garmin: Natural Persona');
-        action('persona', { persona: 'natural' });
-        showToast('Garmin: Switched to Natural persona 🎙️');
-        return;
-      }
-
-      // Play Favorite: e.g. "play favorite", "play favorites", "play fav 1", "play favorite 2"
-      const playFavMatch = clean.match(/(?:play\\s+(?:my\\s+)?favorite(?:s)?|play\\s+fav(?:s)?)\\s*(.*)/i);
-      if (playFavMatch) {
-        playSiriChime();
-        const favTarget = playFavMatch[1] ? playFavMatch[1].trim() : '1';
-        setFeedback(`Garmin: Playing Favorite ${favTarget || '1'}`);
-        playGarminFavorite(favTarget || '1');
-        return;
-      }
-
-      // Favorite / Like Toggle
-      if (clean.includes('favorite') || clean.includes('like') || clean.includes('love this song') || clean.includes('save this song') || clean.includes('add to favorites') || clean.includes('star this song')) {
-        playSiriChime();
-        const remove = ['remove', 'delete', 'unfavorite', 'un-favorite', 'dislike', 'disown'].some(word => clean.includes(word));
-        setFeedback(remove ? 'Garmin: Remove from juice.v' : 'Garmin: Save to juice.v');
-        const track = currentState && currentState.track;
-        if (track) saveAccountFavorite(track, remove ? 'remove' : 'add');
-        else showToast('No track is currently playing');
-        return;
-      }
-
-      // What is this song / Title query
-      if (clean.includes('what song') || clean.includes('what is this song') || clean.includes("what's this song") || clean.includes("what's the name") || clean.includes('song name') || clean.includes('track name')) {
-        playSiriChime();
-        const currentTitle = currentState && currentState.track ? currentState.track.title : 'No track playing';
-        setFeedback(`Now Playing: ${currentTitle}`);
-        showToast(`Now Playing: ${currentTitle}`);
-        return;
-      }
-
-      // Skip forward 10s
-      if (clean.includes('skip 10') || clean.includes('skip ten') || clean.includes('forward 10') || clean.includes('forward ten') || clean.includes('fast forward') || clean.includes('forward 10 seconds')) {
-        playSiriChime();
-        setFeedback('Garmin: Skip +10s');
-        action('seek', { delta: 10 });
-        return;
-      }
-
-      // Rewind 10s
-      if (clean.includes('back 10') || clean.includes('back ten') || clean.includes('rewind 10') || clean.includes('rewind') || clean.includes('back 10 seconds') || clean.includes('rewind 10 seconds')) {
-        playSiriChime();
-        setFeedback('Garmin: Rewind -10s');
-        action('seek', { delta: -10 });
-        return;
-      }
-
-      // Skip 1 Track
-      if (
-        clean === 'skip' || clean.startsWith('skip') ||
-        clean === 'next' || clean.includes('next song') || clean.includes('next track') ||
-        clean.includes('skip this song') || clean.includes('skip song') || clean.includes('skip track') ||
-        clean.includes('the escape') || clean.includes('the scape') || clean.includes('they skip') || clean.includes('the skip') || clean.includes('day skip')
-      ) {
-        playSiriChime();
-        setFeedback('Garmin: Skip Track');
-        action('skip');
-        return;
-      }
-
-      // Previous track
-      if (
-        clean === 'prev' || clean === 'previous' || clean.includes('previous song') ||
-        clean.includes('previous track') || clean.includes('go back') || clean.includes('last song') || clean.includes('replay')
-      ) {
-        playSiriChime();
-        setFeedback('Garmin: Previous Track');
-        action('previous');
-        return;
-      }
-
-      // Pause
-      if (
-        clean === 'pause' || clean === 'stop' || clean.includes('pause playback') ||
-        clean.includes('pause music') || clean.includes('stop playing') || clean.includes('shut up') || clean.includes('hold on') || clean === 'wait'
-      ) {
-        playSiriChime();
-        setFeedback('Garmin: Pause');
-        action('pause');
-        return;
-      }
-
-      // Pure Play / Resume (not play <song>)
-      if (
-        clean === 'play' || clean === 'start' || clean === 'resume' || clean === 'play music' ||
-        clean.includes('unpause') || clean.includes('continue') || clean.includes('resume playback') || clean.includes('resume music')
-      ) {
-        playSiriChime();
-        setFeedback('Garmin: Play');
-        action('play');
-        return;
-      }
-
-      // Shuffle
-      if (clean.includes('shuffle') || clean.includes('mix')) {
-        playSiriChime();
-        setFeedback('Garmin: Shuffle Queue');
-        action('shuffle');
-        return;
-      }
-
-      // Repeat / Loop
-      if (clean.includes('repeat') || clean.includes('loop')) {
-        playSiriChime();
-        setFeedback('Garmin: Repeat');
-        action('repeat');
-        return;
-      }
-
-      // Relative Volume: up / down / mute / max
-      if (clean.includes('volume up') || clean.includes('louder') || clean.includes('turn it up')) {
-        playSiriChime();
-        const curVol = (currentState && typeof currentState.volume === 'number') ? currentState.volume : 100;
-        const newVol = Math.min(100, curVol + 15);
-        setFeedback(`Garmin: Volume ${newVol}%`);
-        action('volume', { volume: newVol });
-        return;
-      }
-      if (clean.includes('volume down') || clean.includes('quieter') || clean.includes('turn it down') || clean.includes('lower')) {
-        playSiriChime();
-        const curVol = (currentState && typeof currentState.volume === 'number') ? currentState.volume : 100;
-        const newVol = Math.max(0, curVol - 15);
-        setFeedback(`Garmin: Volume ${newVol}%`);
-        action('volume', { volume: newVol });
-        return;
-      }
-      if (clean === 'mute' || clean.includes('mute volume') || clean === 'silence') {
-        playSiriChime();
-        setFeedback('Garmin: Muted (0%)');
-        action('volume', { volume: 0 });
-        return;
-      }
-      if (clean.includes('max volume') || clean.includes('maximum volume') || clean.includes('full volume')) {
-        playSiriChime();
-        setFeedback('Garmin: Volume 100%');
-        action('volume', { volume: 100 });
-        return;
-      }
-
-      // Explicit Volume (e.g. "volume 80", "set volume to 50", "set of volume to 10%", "vol 60")
-      const volMatch = clean.match(/(?:(?:set\\s+(?:the|of)?\\s*)?volume|vol|sound)\\s*(?:to\\s*)?(\\d{1,3})/i);
-      if (volMatch) {
-        playSiriChime();
-        const val = Math.max(0, Math.min(100, parseInt(volMatch[1], 10)));
-        setFeedback(`Garmin: Volume ${val}%`);
-        action('volume', { volume: val });
-        return;
-      }
-
-      // Direct YouTube search
-      if (clean.includes('youtube')) {
-        let ytQ = clean.replace(/\\b(?:play|search|find|stream)?\\s*(?:from|on)?\\s*youtube\\s*(?:for|by)?\\b/gi, '').trim();
-        ytQ = ytQ.replace(/^(?:play|search|find|stream)\\s+(?:track|song)?\\s*(?:by)?\\s*/gi, '').trim();
-        if (ytQ) {
-          playSiriChime();
-          setFeedback(`Garmin YouTube: "${ytQ}"...`);
-          showToast(`Garmin YouTube: "${ytQ}"`);
-          performSearch(ytQ, true, 'external');
-          return;
-        }
-      }
-
-      // Search & Play query ("play Lucid Dreams", "search Drake", "listen to Robbery", "put on Bandit")
-      const playMatch = clean.match(/^(?:play|listen to|search|find|stream|put on)\\s+(?:track|song)?\\s*(?:by)?\\s*(.+)$/i);
-      if (playMatch && playMatch[1]) {
-        playSiriChime();
-        const query = playMatch[1].trim();
-        setFeedback(`Garmin Searching: "${query}"...`);
-        showToast(`Garmin Search: "${query}"`);
-        performSearch(query, true);
-        return;
-      }
-
-      setFeedback(`Garmin: Recognized "${text}" (no matching command)`);
     }
 
     // Auto-resume Listen Together stream if page was refreshed by alignment watchdog

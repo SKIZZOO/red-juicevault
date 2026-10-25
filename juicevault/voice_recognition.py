@@ -1471,11 +1471,9 @@ async def play_beep_sound(guild, sound_type: str = "understood", action_coro=Non
             await asyncio.wait_for(lock.acquire(), timeout=3.0)
             acquired = True
         except asyncio.TimeoutError:
-            print(f"[JuiceVault Voice] Beep lock acquisition timeout on guild {guild.id}. Resetting lock.")
-            _guild_speak_locks[guild.id] = asyncio.Lock()
-            lock = _guild_speak_locks[guild.id]
-            await lock.acquire()
-            acquired = True
+            print(f"[JuiceVault Voice] Beep lock acquisition timeout on guild {guild.id}. Keeping existing speech lock.")
+            # Never replace an owned lock: that would permit overlapping speech.
+            return
 
         await _play_beep_unlocked(guild, voice, sound_type)
     except Exception as exc:
@@ -1559,11 +1557,9 @@ async def speak_in_voice(guild, text: str, persona: str = None, lang: str = "en"
             await asyncio.wait_for(lock.acquire(), timeout=3.5)
             acquired = True
         except asyncio.TimeoutError:
-            print(f"[JuiceVault Voice] Speak lock acquisition timeout on guild {guild.id}. Resetting lock.")
-            _guild_speak_locks[guild.id] = asyncio.Lock()
-            lock = _guild_speak_locks[guild.id]
-            await lock.acquire()
-            acquired = True
+            print(f"[JuiceVault Voice] Speak lock acquisition timeout on guild {guild.id}. Keeping existing speech lock.")
+            # Never replace an owned lock: that would permit overlapping speech.
+            return
 
         if pcm_data:
             full_pcm = _wrap_with_chime(pcm_data)
@@ -1820,6 +1816,9 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                 print(f"[JuiceVault Voice] Unhandled exception during voice dispatch: {exc}")
                 import traceback
                 traceback.print_exc()
+                if self._active_session_uid == user_id or self._wake_windows.get(user_id, 0) > time.monotonic():
+                    guild = self.bot.get_guild(self.guild_id)
+                    await self._notify(guild, "[Garmin] I could not finish that request. Please try again.")
                 self._unlock_session()
         return wrapper
 
@@ -1836,6 +1835,8 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
             self._buffers = {}       # user_id -> bytearray
             self._last_speech = {}   # user_id -> timestamp
             self._cooldowns = {}     # user_id -> timestamp
+            self._all_dispatch_tasks = set()
+            self._dispatch_tasks = {}  # user -> ordered utterance task
             self._wake_windows = {}  # user_id -> monotonic timestamp deadline
             self._active_session_uid = None     # Current user who initiated Garmin interaction
             self._active_session_expires = 0.0  # Monotonic deadline for the active interaction
@@ -1926,7 +1927,24 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                                     ready_dispatches.append((uid, bytes(buf)))
 
                     for uid, pcm_bytes in ready_dispatches:
-                        asyncio.create_task(self._transcribe_and_dispatch(uid, pcm_bytes))
+                        previous = self._dispatch_tasks.get(uid)
+                        # Keep at most one follow-up behind an active utterance.
+                        if previous and not previous.done() and getattr(previous, "_jv_queued", False):
+                            continue
+                        async def ordered(user_id=uid, audio=pcm_bytes, before=previous):
+                            try:
+                                if before and not before.done():
+                                    await asyncio.shield(before)
+                                if self._active:
+                                    await self._transcribe_and_dispatch(user_id, audio)
+                            finally:
+                                if self._dispatch_tasks.get(user_id) is asyncio.current_task():
+                                    self._dispatch_tasks.pop(user_id, None)
+                        task = asyncio.create_task(ordered())
+                        task._jv_queued = bool(previous and not previous.done())
+                        self._dispatch_tasks[uid] = task
+                        self._all_dispatch_tasks.add(task)
+                        task.add_done_callback(self._all_dispatch_tasks.discard)
 
                 except asyncio.CancelledError:
                     break
@@ -2096,7 +2114,7 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                 try:
                     text, detected_lang = await asyncio.wait_for(
                         self._recognize_speech_ai(mono_16k, groq_key=groq_key),
-                        timeout=5.0
+                        timeout=10.0
                     )
                 except Exception as exc:
                     print(f"[JuiceVault Voice] Active AI STT error: {exc}")
@@ -2104,10 +2122,9 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
             else:
                 # 2. Passive listening for wake word ("Ok Garmin", "Hey Garmin"):
                 # Step A: Local fast-whisper if available (0 tokens, 0 network, runs on CPU/RAM)
-                local_model = _get_local_whisper_model()
-                if local_model:
+                if _LOCAL_WHISPER_MODEL is not None or not _LOCAL_WHISPER_TRIED:
                     try:
-                        text, detected_lang = await self._recognize_speech_ai(mono_16k, groq_key=None)
+                        text, detected_lang = await asyncio.wait_for(self._recognize_speech_ai(mono_16k, groq_key=None), timeout=10)
                     except Exception:
                         text = None
 
@@ -2132,16 +2149,24 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                         text = None
 
             if not text:
+                if is_pending or in_wake_window:
+                    self._wake_windows[user_id] = time.monotonic() + 15
+                    await self._notify(guild, "[Garmin] I could not hear that clearly. Please repeat your command, or type it in the web assistant.")
                 return
 
             clean = _normalize_speech(text)
             print(f"[JuiceVault Voice] Speech from {user_name}: '{text}' (normalized: '{clean}') [active={is_pending or in_wake_window}]")
 
             # 1. PENDING TITLE PROMPT (e.g. user said bare "Garmin play" or "Garmin search youtube")
+            custom_words = await get_learned_wake_words(self.cog, self.guild_id)
+            addressed_again, _, _ = _match_wake_word(clean, custom_words)
+            if is_pending and addressed_again:
+                self.cog._pending_yt_voice.pop(self.guild_id, None)
+                is_pending = False
             if is_pending:
                 tokens = set(re.findall(r'[a-z0-9]+', clean))
                 padded = f" {clean} "
-                is_neg = bool(tokens & NEGATIVE_WORDS) or any(f" {p} " in padded for p in NEGATIVE_PHRASES) or "cancel" in clean
+                is_neg = clean.strip() in {"cancel", "never mind", "nevermind", "no", "stop searching"}
                 if is_neg:
                     self.cog._pending_yt_voice.pop(self.guild_id, None)
                     with self._lock:
@@ -2204,22 +2229,11 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                 if not cmd_part:
                     # User only said "Garmin" / "Hey Garmin" / "Ok Garmin" -> open 15s wake window and play Siri listening chime!
                     with self._lock:
-                        self._wake_windows[user_id] = now + 15.0
+                        self._wake_windows[user_id] = time.monotonic() + 15.0
                     print(f"[JuiceVault Voice] Wake word '{wake_word}' activated by {user_name} ({persona}). Waiting for command...")
                     await self._notify(guild, f"🎤 **[Garmin]** Listening... (Say your command) 🟢")
                     await play_beep_sound(guild, "listening")
                     return
-
-                # User said "Garmin" + command in one single breath!
-                # If it's a song request and Groq Cloud Whisper Large is configured, refine transcription with cloud AI:
-                is_song_request = bool(re.search(r'\b(?:play|search|listen|put\s+on|stream|find)\b', cmd_part, re.I) or _KNOWN_EXTERNAL_ARTISTS_REGEX.search(cmd_part))
-                if is_song_request and groq_key:
-                    ai_text, _ = await self._recognize_speech_ai(mono_16k, groq_key=groq_key)
-                    if ai_text:
-                        clean_ai = _normalize_speech(ai_text)
-                        m_wake, r_cmd, _ = _match_wake_word(clean_ai, custom_words)
-                        if m_wake and r_cmd:
-                            cmd_part = r_cmd
 
                 clean_cmd = cmd_part.strip().strip(",.:;!?- ")
                 with self._lock:
@@ -2243,670 +2257,44 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
             persona = await get_guild_persona(self.cog, self.guild_id)
             print(f"[JuiceVault Voice Command] {user_name} -> Garmin command: '{clean_cmd}' (full: '{clean}') [persona={persona}]")
 
-            # PRECEDENCE 0: SWITCH VOICE PERSONA
-            if re.search(r'\b(?:(?:switch\s+to|change\s+to|changed\s+to|set|use|activate)\s+)?(?:rude|tsundere|toxic|mean|brat)(?:\s+(?:voice|mode))?\b', clean_cmd, re.I) \
-               or re.search(r'\b(?:be\s+mean|rude\s+voice|tsundere\s+voice|rude\s+mode|tsundere\s+mode|toxic\s+voice|brat\s+mode)\b', clean_cmd, re.I) \
-               or clean_cmd.strip() in {"rude", "tsundere", "brat", "be mean"}:
-                await set_guild_persona(self.cog, self.guild_id, "rude")
-                self._unlock_session()
-                await self._notify(guild, f"💢 **[Garmin]** {user_name}: *\"{text}\"* ➔ **Rude / Tsundere** voice activated! 💥")
-                confirm = get_persona_response("persona_activated", "rude")
-                asyncio.create_task(speak_in_voice(guild, confirm, persona="rude", chime="understood"))
-                return
-
-            if re.search(r'\b(?:(?:switch\s+to|change\s+to|changed\s+to|set|use|activate)\s+)?(?:anime|anima|anim|ani\s+me|vtuber|v-tuber|v\s+tuber)(?:\s+(?:girl\s+)?(?:voice|mode))?\b', clean_cmd, re.I) \
-               or re.search(r'\b(?:anime\s+girl|anima\s+girl|i\s+need\s+my\s+girl\s+voice|girl\s+voice|uwu\s+voice|anime\s+voice|anima\s+voice|vtuber\s+voice|vtuber\s+mode|v-tuber\s+voice)\b', clean_cmd, re.I) \
-               or clean_cmd.strip() in {"anime", "anime girl", "vtuber", "uwu", "girl voice"}:
-                await set_guild_persona(self.cog, self.guild_id, "anime")
-                self._unlock_session()
-                await self._notify(guild, f"✨ **[Garmin]** {user_name}: *\"{text}\"* ➔ **Anime & VTuber Girl** voice activated! 🎀")
-                confirm = get_persona_response("persona_activated", "anime")
-                asyncio.create_task(speak_in_voice(guild, confirm, persona="anime", chime="understood"))
-                return
-
-            if re.search(r'\b(?:(?:switch\s+to|change\s+to|changed\s+to|set|use|activate)\s+)?(?:mommy|dommy\s+mommy)(?:\s+(?:voice|mode))?\b', clean_cmd, re.I) \
-               or re.search(r'\b(?:mommy\s+voice|dommy\s+mommy|mommy\s+mode|activate\s+mommy)\b', clean_cmd, re.I) \
-               or clean_cmd.strip() in {"mommy", "dommy mommy"}:
-                await set_guild_persona(self.cog, self.guild_id, "mommy")
-                self._unlock_session()
-                await self._notify(guild, f"💋 **[Garmin]** {user_name}: *\"{text}\"* ➔ **Dommy Mommy** voice activated! 👠")
-                confirm = get_persona_response("persona_activated", "mommy")
-                asyncio.create_task(speak_in_voice(guild, confirm, persona="mommy", chime="understood"))
-                return
-
-            if re.search(r'\b(?:(?:switch\s+to|change\s+to|changed\s+to|set|use|activate)\s+)?(?:natural|normal|default)(?:\s+(?:voice|mode|assistant))?\b', clean_cmd, re.I) \
-               or re.search(r'\b(?:natural\s+voice|normal\s+voice|default\s+voice|default\s+assistant|normal\s+mode|natural\s+mode)\b', clean_cmd, re.I) \
-               or clean_cmd.strip() in {"natural", "normal", "default"}:
-                await set_guild_persona(self.cog, self.guild_id, "natural")
-                self._unlock_session()
-                await self._notify(guild, f"🎙️ **[Garmin]** {user_name}: *\"{text}\"* ➔ **Natural Assistant** voice activated! 🎧")
-                confirm = get_persona_response("persona_activated", "natural")
-                asyncio.create_task(speak_in_voice(guild, confirm, persona="natural", chime="understood"))
-                return
-
-            # PRECEDENCE 1: PREVIOUS / BACK
-            if re.search(r'\b(?:previous|prev|back|last\s+song|previous\s+song|go\s+back|play\s+previous|play\s+last\s+song|previous\s+track|play\s+the\s+previous\s+song|back\s+to\s+previous)\b', clean_cmd, re.I):
-                hist = self.cog.history.get(self.guild_id, [])
-                if hist:
-                    prev_t = hist.pop()
-                    await self._play_track_now(guild, prev_t)
-                    self._unlock_session()
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Previous track! ⏮️")
-                    speech = get_persona_response("previous", persona)
-                    asyncio.create_task(speak_in_voice(guild, speech, persona=persona, chime="understood"))
+            # Resolve whole intents before legacy substring matching (song titles included).
+            from .assistant import parse_command, execute_command, HELP
+            intent = parse_command(clean_cmd)
+            if intent:
+                self._lock_session(user_id, duration=30)
+                if intent['action'] == 'search':
+                    query = _clean_music_query(intent['query'])
+                    learned = await get_learned_song_queries(self.cog, self.guild_id)
+                    track = learned.get(query)
+                    if not track and not _KNOWN_EXTERNAL_ARTISTS_REGEX.search(query):
+                        tracks = await asyncio.wait_for(self.cog.fetch_tracks(), timeout=15)
+                        track = _find_best_archive_track(tracks, query, self.cog)
+                    if track:
+                        await self._play_track_now(guild, track)
+                        response = {'ok': True, 'message': 'Queued ' + str(track.get('title') or query) + '.'}
+                    else:
+                        await self._search_and_play_youtube(guild, query, user_name, persona=persona)
+                        return
                 else:
-                    self._unlock_session()
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: No previous track in history.")
-                    no_prev_speech = get_persona_response("no_previous", persona)
-                    asyncio.create_task(speak_in_voice(guild, no_prev_speech, persona=persona, chime="error"))
-                return
-
-            # PRECEDENCE 2: SKIP / NEXT
-            skip_pattern = (
-                r'\b(?:skip|next|skip\s+this|skip\s+song|next\s+song|next\s+track|skip\s+this\s+song|skip\s+this\s+track|'
-                r'skip\s+to\s+next\s+song|skip\s+track|the\s+escape|the\s+scape|they\s+skip|the\s+skip|day\s+skip|'
-                r'they\s+scape|they\s+skep|the\s+skep|escape|scape|the\s+scope|they\s+scope|they\s+keep|the\s+keep)\b'
-            )
-            if re.search(skip_pattern, clean_cmd, re.I) or any(w in clean_cmd for w in ("the escape", "escape", "they skip", "the scape", "skip 10", "skip ten")):
-                if any(w in clean_cmd for w in ("10", "ten")):
-                    await self._execute_skip(guild, 10)
-                    self._unlock_session()
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Skipped 10 tracks! ⏩")
-                    speech = get_persona_response("skip_10", persona)
-                    asyncio.create_task(speak_in_voice(guild, speech, persona=persona, chime="understood"))
-                else:
-                    await self._execute_skip(guild, 1)
-                    self._unlock_session()
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Skipped track! ⏭️")
-                    speech = get_persona_response("skip", persona)
-                    asyncio.create_task(speak_in_voice(guild, speech, persona=persona, chime="understood"))
-                return
-
-            # PRECEDENCE 3: RESTART / REPLAY
-            if re.search(r'\b(?:restart|restart\s+song|replay|start\s+over|play\s+again|from\s+the\s+beginning|beginning|replay\s+song|restart\s+track|replay\s+track)\b', clean_cmd, re.I):
-                if hasattr(self.cog, "_request_seek"):
-                    await self.cog._request_seek(self.guild_id, target_position=0.0)
-                self._unlock_session()
-                await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Restarting from beginning! ⏪")
-                speech = get_persona_response("restart", persona)
-                asyncio.create_task(speak_in_voice(guild, speech, persona=persona, chime="understood"))
-                return
-
-            # PRECEDENCE 4: SHUFFLE / RANDOM
-            if re.search(r'\b(?:shuffle|random|mix|random\s+song|shuffle\s+queue|shuffle\s+playlist|randomize|randomize\s+queue|shuffle\s+songs)\b', clean_cmd, re.I):
-                q = self.cog.queues.get(self.guild_id, [])
-                if not q:
                     try:
-                        category = await self.cog.config.guild(guild).category()
-                        tracks = await self.cog.fetch_tracks(category)
-                        if tracks:
-                            self.cog.queues[self.guild_id] = list(tracks)
-                            q = self.cog.queues[self.guild_id]
+                        response = await asyncio.wait_for(execute_command(self.cog, guild, intent, discord_user_id=user_id), timeout=20)
+                    except AccountError as error:
+                        response = {'ok': False, 'message': 'juice.v sync failed: ' + str(error)}
+                await self._notify(guild, '[Garmin] ' + response['message'])
+                asyncio.create_task(speak_in_voice(guild, response['message'], persona=persona,
+                    chime='understood' if response['ok'] else 'error'))
+                if getattr(self.cog, 'web_remote', None):
+                    try:
+                        await asyncio.wait_for(self.cog.web_remote.broadcast_state(self.guild_id), timeout=3)
                     except Exception:
                         pass
-                if q or self.cog.manual_queues.get(self.guild_id):
-                    import random
-                    if q:
-                        random.shuffle(q)
-                    mq = self.cog.manual_queues.get(self.guild_id)
-                    if mq:
-                        random.shuffle(mq)
-                    self.cog._cleanup_prefetch(self.guild_id)
-                    self.cog._trigger_next_prefetch(self.guild_id)
-
-                    voice = guild.voice_client if guild else None
-                    if voice and (voice.is_playing() or voice.is_paused()):
-                        await self._execute_skip(guild, 1)
-                        speech = get_persona_response("shuffle", persona)
-                    else:
-                        if voice and voice.channel:
-                            self.cog.stop_events[self.guild_id] = asyncio.Event()
-                            self.cog.skip_events[self.guild_id] = asyncio.Event()
-                            self.cog.seek_events[self.guild_id] = asyncio.Event()
-                            self.cog.skip_counts[self.guild_id] = 0
-                            self.cog.effects[self.guild_id] = "none"
-                            self.cog.tasks[self.guild_id] = asyncio.create_task(self.cog._player(guild, voice.channel))
-                        speech = get_persona_response("queue_started", persona)
-
-                    ui = self.bot.get_cog("JuiceVaultUI")
-                    if ui:
-                        asyncio.create_task(ui.update_panel(self.guild_id))
-                    if hasattr(self.cog, "web_remote") and self.cog.web_remote:
-                        asyncio.create_task(self.cog.web_remote.broadcast_state(self.guild_id))
-                    self._unlock_session()
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Shuffled queue! 🔀")
-                    asyncio.create_task(speak_in_voice(guild, speech, persona=persona, chime="understood"))
-                else:
-                    self._unlock_session()
-                return
-
-            # PRECEDENCE 5: LOOP / REPEAT
-            if re.search(r'\b(?:loop\s+song|repeat\s+song|loop\s+track|repeat\s+track|toggle\s+loop|toggle\s+repeat|loop\s+this\s+song|repeat\s+this\s+song|loop|repeat)\b', clean_cmd, re.I) and not any(w in clean_cmd for w in ("play", "search")):
-                ui = self.bot.get_cog("JuiceVaultUI")
-                panel = ui.panel if ui and hasattr(ui, "panel") else None
-                cur = self.cog.current.get(self.guild_id)
-                if cur and panel:
-                    enabled = not panel.repeat_enabled.get(self.guild_id, False)
-                    panel.repeat_enabled[self.guild_id] = enabled
-                    panel.repeat_queued[self.guild_id] = False
-                    manual = self.cog.manual_queues.setdefault(self.guild_id, [])
-                    if enabled:
-                        if not any(t.get("_jv_repeat_copy") for t in manual):
-                            rep = dict(cur)
-                            rep.pop("_jv_seek_copy", None)
-                            rep.pop("_resume_position", None)
-                            rep.pop("_resume_was_playing", None)
-                            rep["_jv_repeat_copy"] = True
-                            manual.insert(0, rep)
-                        panel.repeat_queued[self.guild_id] = True
-                        rep_msg = get_persona_response("loop_on", persona)
-                    else:
-                        self.cog.manual_queues[self.guild_id] = [t for t in manual if not t.get("_jv_repeat_copy")]
-                        rep_msg = get_persona_response("loop_off", persona)
-
-                    if hasattr(panel, "update_panel"):
-                        asyncio.create_task(panel.update_panel(self.guild_id))
-                    self._unlock_session()
-                    await self._notify(guild, f"🔁 **[Garmin]** {user_name}: *\"{text}\"* ➔ {rep_msg}")
-                    asyncio.create_task(speak_in_voice(guild, rep_msg, persona=persona, chime="understood"))
-                    return
-
-            # PRECEDENCE 6: VOLUME CONTROLS
-            vol_match = (
-                re.search(r'\b(?:volume|vol|set\s+(?:the\s+|it\s+|of\s+|a\s+)?volume|set\s+vol)\s*(?:to\s*|at\s*|on\s*)?(\d{1,3})\s*(?:%|percent)?\b', clean_cmd, re.I)
-                or re.search(r'\b(?:turn|put|change|adjust)\s+(?:the\s+|it\s+|of\s+|a\s+)?(?:volume|sound|audio|vol)\s*(?:to\s*|at\s*|on\s*|\s+)?(\d{1,3})\s*(?:%|percent)?\b', clean_cmd, re.I)
-                or re.search(r'\bset\s+(?:the\s+|it\s+|of\s+|a\s+)?(?:volume|sound|audio|vol)?\s*(?:to\s*|at\s*|on\s*)(\d{1,3})\s*(?:%|percent)?\b', clean_cmd, re.I)
-                or re.search(r'\b(?:volume|vol|sound|audio)\s*(?:to\s*|at\s*|on\s*)?(\d{1,3})\s*(?:%|percent)?\b', clean_cmd, re.I)
-            )
-            is_relative_vol = any(w in clean_cmd for w in (
-                "volume up", "louder", "turn it up", "make it louder", "turn up the volume", "volume higher", "boost volume",
-                "volume down", "quieter", "lower volume", "turn it down", "make it quieter", "turn down the volume", "volume lower", "softer",
-                "mute", "unmute", "silence"
-            ))
-            if (vol_match or is_relative_vol) and not clean_cmd.startswith(("play ", "search ")) and not any(w in clean_cmd for w in ("skip", "forward", "back", "rewind")):
-                cur_vol_float = self.cog.get_guild_volume(self.guild_id) if hasattr(self.cog, "get_guild_volume") else 1.0
-                cur_vol = int(cur_vol_float * 100)
-
-                if vol_match:
-                    target_pct = max(0, min(150, int(vol_match.group(1))))
-                elif any(w in clean_cmd for w in ("volume up", "louder", "turn it up", "make it louder", "turn up the volume", "volume higher", "boost volume")):
-                    target_pct = min(150, cur_vol + 15)
-                elif any(w in clean_cmd for w in ("volume down", "quieter", "lower volume", "turn it down", "make it quieter", "turn down the volume", "volume lower", "softer")):
-                    target_pct = max(0, cur_vol - 15)
-                elif "unmute" in clean_cmd:
-                    target_pct = 100
-                else:  # mute or silence
-                    target_pct = 0
-
-                # Set master volume on cog & current active audio stream (persists across tracks and reloads!)
-                target_float = target_pct / 100.0
-                if hasattr(self.cog, "set_guild_volume"):
-                    self.cog.set_guild_volume(self.guild_id, target_float)
-                else:
-                    voice = guild.voice_client if guild else None
-                    mixer = getattr(voice, "_jv_mixer", None) if voice else None
-                    if mixer and hasattr(mixer, "set_volume"):
-                        mixer.set_volume(target_float)
-
-                vol_msg = get_persona_response("volume_muted", persona) if target_pct == 0 else get_persona_response("volume_set", persona, percent=target_pct)
                 self._unlock_session()
-                await self._notify(guild, f"🔊 **[Garmin]** {user_name}: *\"{text}\"* ➔ {vol_msg}")
-                asyncio.create_task(speak_in_voice(guild, vol_msg, persona=persona, chime="understood"))
                 return
 
-            # PRECEDENCE 7: NOW PLAYING / SONG INFO
-            now_playing_pattern = (
-                r'\b(?:'
-                r'(?:what(?:\'?s|\s+is|\s+was)?|was)\s+(?:the\s+)?name\s+of\s+(?:this|the)\s+(?:song|track)|'
-                r'(?:what(?:\'?s|\s+is|\s+was)?|was)\s+(?:this|the)\s+(?:song|track)|'
-                r'name\s+of\s+(?:this|the)\s+(?:song|track)|'
-                r'title\s+of\s+(?:this|the)\s+(?:song|track)|'
-                r'what\s+(?:song|track)\s+(?:is\s+this|is\s+playing)|'
-                r'what(?:\'?s|\s+is|\s+was)\s+playing|'
-                r'what\s+are\s+we\s+listening\s+to|what(?:\'?s|\s+is)\s+this\s+music|'
-                r'who\s+(?:is\s+singing|sings\s+this)|'
-                r'song\s+name|track\s+name|current\s+song|current\s+track|song\s+info|track\s+info|now\s+playing'
-                r')\b'
-            )
-            is_now_playing = bool(re.search(now_playing_pattern, clean_cmd, re.I)) or (
-                ('what' in clean_cmd or 'was' in clean_cmd or 'name' in clean_cmd)
-                and any(s in clean_cmd for s in ('song', 'track', 'name', 'playing', 'music', 'title', 'singing', 'sings'))
-                and not any(p in clean_cmd for p in ('play', 'search', 'skip', 'forward', 'rewind'))
-            )
-            if is_now_playing:
-                cur = self.cog.current.get(self.guild_id)
-                if cur:
-                    title = cur.get("title") or cur.get("name") or "Untitled Track"
-                    artist = cur.get("artist") or "Juice WRLD"
-                    self._unlock_session()
-                    await self._notify(guild, f"🎵 **[Garmin]** Currently playing: **{title}** — *{artist}* 🎶")
-                    np_speech = get_persona_response("now_playing", persona, title=title, artist=artist)
-                    asyncio.create_task(speak_in_voice(guild, np_speech, persona=persona, chime="understood"))
-                else:
-                    self._unlock_session()
-                    await self._notify(guild, "ℹ️ **[Garmin]** No track is currently playing.")
-                    no_music_speech = get_persona_response("no_music", persona)
-                    asyncio.create_task(speak_in_voice(guild, no_music_speech, persona=persona, chime="error"))
-                return
-
-            # PRECEDENCE 8: PAUSE / STOP
-            if re.search(r'\b(?:pause|stop|shut\s+up|hold|freeze|quiet|pause\s+playback|pause\s+music|stop\s+playing|stop\s+music|halt)\b', clean_cmd, re.I):
-                voice = guild.voice_client if guild else None
-                if voice and voice.is_playing():
-                    pause_msg = get_persona_response("pause", persona)
-                    if hasattr(self.cog, "pause_playback"):
-                        self.cog.pause_playback(self.guild_id)
-                    else:
-                        voice.pause()
-                    self._unlock_session()
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Paused! ⏸️")
-                    asyncio.create_task(speak_in_voice(guild, pause_msg, persona=persona, chime="understood"))
-                else:
-                    self._unlock_session()
-                return
-
-            # PRECEDENCE 9: RESUME / PLAY
-            is_resume_cmd = (
-                clean_cmd.strip() in {"play", "resume", "unpause", "continue", "play music", "resume music", "start playing", "resume playback"}
-                or bool(re.search(r'^(?:play|resume|unpause|continue)(?:\s+(?:playback|music|song|track))?$', clean_cmd.strip(), re.I))
-            )
-            if is_resume_cmd:
-                voice = guild.voice_client if guild else None
-                if voice and voice.is_paused():
-                    if hasattr(self.cog, "resume_playback"):
-                        self.cog.resume_playback(self.guild_id)
-                    else:
-                        voice.resume()
-                    resume_msg = get_persona_response("resume", persona)
-                    self._unlock_session()
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Resumed playback! ▶️")
-                    asyncio.create_task(speak_in_voice(guild, resume_msg, persona=persona, chime="understood"))
-                    return
-                elif voice and not voice.is_playing() and (self.guild_id not in self.cog.tasks or self.cog.tasks[self.guild_id].done()):
-                    category = await self.cog.config.guild(guild).category()
-                    tracks = await self.cog.fetch_tracks(category)
-                    if category not in getattr(self.cog, "CATEGORY_URLS", {}) and category != "all":
-                        tracks = self.cog._filter_tracks(tracks, category)
-                    if tracks:
-                        self.cog.queues[self.guild_id] = tracks
-                        self.cog.manual_queues[self.guild_id] = []
-                        self.cog.stop_events[self.guild_id] = asyncio.Event()
-                        self.cog.skip_events[self.guild_id] = asyncio.Event()
-                        self.cog.seek_events[self.guild_id] = asyncio.Event()
-                        self.cog.skip_counts[self.guild_id] = 0
-                        self.cog.effects[self.guild_id] = "none"
-                        self.cog.tasks[self.guild_id] = asyncio.create_task(self.cog._player(guild, voice.channel))
-                        start_msg = get_persona_response("queue_started", persona)
-                        self._unlock_session()
-                        await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Started playback! ▶️")
-                        asyncio.create_task(speak_in_voice(guild, start_msg, persona=persona, chime="understood"))
-                    else:
-                        self._unlock_session()
-                    return
-                else:
-                    # Voice is active and playing: user said bare "Garmin play" -> ask what to play!
-                    self._lock_session(user_id, duration=25.0)
-                    with self._lock:
-                        self._wake_windows[user_id] = now + 15.0
-                    if not hasattr(self.cog, "_pending_yt_voice"):
-                        self.cog._pending_yt_voice = {}
-                    self.cog._pending_yt_voice[self.guild_id] = {
-                        "user_id": user_id,
-                        "query": "",
-                        "lang": "en",
-                        "expires": time.time() + 20.0,
-                        "user_name": user_name,
-                        "awaiting_title": True,
-                    }
-                    prompt_speech = get_persona_response("what_to_play", persona)
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: {prompt_speech} ⏳")
-                    try:
-                        await asyncio.wait_for(speak_in_voice(guild, prompt_speech, persona=persona, chime="understood"), timeout=4.5)
-                    except Exception:
-                        pass
-                    await play_beep_sound(guild, "listening")
-                    self._buffers.pop(user_id, None)
-                    self._last_speech.pop(user_id, None)
-                    return
-
-            # PRECEDENCE 10: SEEK / FORWARD / REWIND 10s
-            if any(w in clean_cmd for w in ("forward 10", "skip 10s", "fast forward", "forward 10 seconds", "forward ten")):
-                if hasattr(self.cog, "_request_seek"):
-                    await play_chime_and_proceed(guild, self.cog._request_seek(self.guild_id, delta=10.0))
-                    self._unlock_session()
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Forward +10s ⏩")
-                    return
-            elif any(w in clean_cmd for w in ("back 10", "rewind 10", "rewind", "back 10 seconds", "back ten", "rewind 10 seconds")):
-                if hasattr(self.cog, "_request_seek"):
-                    await play_chime_and_proceed(guild, self.cog._request_seek(self.guild_id, delta=-10.0))
-                    self._unlock_session()
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Rewind -10s ⏪")
-                    return
-
-            # PRECEDENCE 11A: PLAY FROM FAVORITES
-            is_play_fav = bool(re.search(
-                r'\b(?:play\s+(?:(?:(?:one|any|a|some)\s+of\s+)|a\s+|my\s+)*favorite\s+songs?|'
-                r'play\s+(?:(?:one|any|a|some)\s+of\s+)?(?:my\s+)?favorites|'
-                r'play\s+(?:a\s+)?(?:song|track|something)\s+from\s+(?:my\s+)?favorites?)\b',
-                clean_cmd,
-                re.I
-            )) or (
-                "play" in clean_cmd
-                and any(f in clean_cmd for f in ("favorite", "favorites", "fav"))
-                and not any(s in clean_cmd for s in ("save", "add", "remove", "delete"))
-            )
-            if is_play_fav:
-                try:
-                    user_list = await self.cog._favorites_for_discord(user_id, user_name)
-                except AccountError as error:
-                    self._unlock_session()
-                    await self._notify(guild, f"Garmin: juice.v sync failed: {error}")
-                    return
-
-                if not user_list:
-                    no_favs_speech = get_persona_response("fav_empty", persona)
-                    self._unlock_session()
-                    await self._notify(guild, f"💔 **[Garmin]** {user_name}: You don't have any favorites. Say *„Garmin, save this song”* while listening to a track!")
-                    asyncio.create_task(speak_in_voice(guild, no_favs_speech, persona=persona, chime="error"))
-                    return
-
-                import random
-                fav_track = random.choice(user_list)
-                track_name = fav_track.get("title") or "Favorite Track"
-                artist_name = fav_track.get("artist") or "Juice WRLD"
-
-                play_speech = get_persona_response("fav_play", persona, title=track_name, artist=artist_name)
-                await self._play_track_now(guild, dict(fav_track))
-                self._unlock_session()
-                await self._notify(guild, f"❤️ **[Garmin]** {user_name}: *\"{text}\"* ➔ Playing favorite: **{track_name}** — *{artist_name}* 🎶")
-                asyncio.create_task(speak_in_voice(guild, play_speech, persona=persona, chime="understood"))
-                return
-
-            # PRECEDENCE 11B: REMOVE CURRENT SONG FROM FAVORITES
-            remove_fav_pattern = (
-                r'\b(?:'
-                r'(?:remove|delete|take\s+off|drop|unfavorite|un-favorite|disown)\s+(?:this\s+)?(?:song|track)?\s*(?:from|off|out\s+of)?\s*(?:my\s+)?favorites?|'
-                r'(?:remove|delete|unfavorite|un-favorite)\s+(?:this|this\s+song|this\s+track)|'
-                r'disowned?\s+(?:to|from)\s+(?:my\s+)?favorites?'
-                r')\b'
-            )
-            is_remove_fav = bool(re.search(remove_fav_pattern, clean_cmd, re.I)) or (
-                any(r in clean_cmd for r in ("remove", "delete", "unfavorite", "disown", "disowned"))
-                and any(f in clean_cmd for f in ("favorite", "favorites", "fav"))
-            )
-            if is_remove_fav:
-                cur = self.cog.current.get(self.guild_id)
-                if not cur:
-                    no_music_msg = get_persona_response("no_music", persona)
-                    self._unlock_session()
-                    await self._notify(guild, f"❌ **[Garmin]** {user_name}: {no_music_msg}")
-                    asyncio.create_task(speak_in_voice(guild, no_music_msg, persona=persona, chime="error"))
-                    return
-
-                if await sync_garmin_favorite(self, guild, user_id, cur, "remove", persona):
-                    return
-
-                uid_str = str(user_id)
-                if not hasattr(self.bot, "_jv_data"):
-                    self.bot._jv_data = {}
-                bot_favs = self.bot._jv_data.setdefault("favorites", {})
-                user_list = bot_favs.setdefault(uid_str, [])
-
-                track_id = str(cur.get("id") or cur.get("songId") or "").strip()
-                track_title = str(cur.get("title") or cur.get("name") or "Untitled").strip()
-                track_artist = str(cur.get("artist") or "Juice WRLD").strip()
-
-                existing_idx = next(
-                    (i for i, t in enumerate(user_list)
-                     if isinstance(t, dict) and (
-                         (track_id and str(t.get("id")) == track_id)
-                         or (track_title and str(t.get("title", "")).lower() == track_title.lower())
-                     )),
-                    None
-                )
-                if existing_idx is not None:
-                    user_list.pop(existing_idx)
-                    bot_favs[user_name.lower()] = user_list
-                    if hasattr(self.cog, "web_remote") and self.cog.web_remote:
-                        self.cog.web_remote._user_favorites = bot_favs
-                        try:
-                            await self.cog.web_remote.config.favorites.set(bot_favs)
-                        except Exception:
-                            pass
-                    rem_msg = get_persona_response("fav_removed", persona, title=track_title)
-                    self._unlock_session()
-                    await self._notify(guild, f"💔 **[Garmin]** {user_name}: *\"{text}\"* ➔ Removed **{track_title}** from your favorites! ({len(user_list)} remaining)")
-                    asyncio.create_task(speak_in_voice(guild, rem_msg, persona=persona, chime="understood"))
-                else:
-                    not_in_msg = get_persona_response("fav_not_in_list", persona, title=track_title)
-                    self._unlock_session()
-                    await self._notify(guild, f"ℹ️ **[Garmin]** {user_name}: *\"{text}\"* ➔ **{track_title}** is not in your favorites list!")
-                    asyncio.create_task(speak_in_voice(guild, not_in_msg, persona=persona, chime="error"))
-                return
-
-            # PRECEDENCE 11C: SAVE / FAVORITE CURRENT SONG
-            is_save_fav = bool(re.search(
-                r'\b(?:'
-                r'save\s+this\s+song|save\s+song|save\s+this|save\s+track|'
-                r'favorite\s+this\s+song|favorite\s+this|favorite\s+song|favorite\s+track|'
-                r'add\s+to\s+favorites|add\s+to\s+favorite|add\s+this\s+to\s+(?:my\s+)?favorites?|'
-                r'add\s+this\s+song\s+to\s+(?:my\s+)?favorites?|add\s+song\s+to\s+(?:my\s+)?favorites?|'
-                r'love\s+this\s+song|like\s+this\s+song'
-                r')\b',
-                clean_cmd,
-                re.I
-            )) or (
-                any(f in clean_cmd for f in ("favorite", "fav", "like", "save"))
-                and any(s in clean_cmd for s in ("song", "track", "this", "add"))
-                and not any(r in clean_cmd for r in ("remove", "delete", "unfavorite", "disown"))
-            )
-            if is_save_fav:
-                cur = self.cog.current.get(self.guild_id)
-                if not cur:
-                    no_music_msg = get_persona_response("no_music", persona)
-                    self._unlock_session()
-                    await self._notify(guild, f"❌ **[Garmin]** {user_name}: {no_music_msg}")
-                    asyncio.create_task(speak_in_voice(guild, no_music_msg, persona=persona, chime="error"))
-                    return
-
-                if await sync_garmin_favorite(self, guild, user_id, cur, "add", persona):
-                    return
-
-                uid_str = str(user_id)
-                if not hasattr(self.bot, "_jv_data"):
-                    self.bot._jv_data = {}
-                bot_favs = self.bot._jv_data.setdefault("favorites", {})
-                user_list = bot_favs.setdefault(uid_str, [])
-
-                track_id = str(cur.get("id") or cur.get("songId") or "").strip()
-                track_title = str(cur.get("title") or cur.get("name") or "Untitled").strip()
-                track_artist = str(cur.get("artist") or "Juice WRLD").strip()
-
-                existing_idx = next(
-                    (i for i, t in enumerate(user_list)
-                     if isinstance(t, dict) and (
-                         (track_id and str(t.get("id")) == track_id)
-                         or (track_title and str(t.get("title", "")).lower() == track_title.lower())
-                     )),
-                    None
-                )
-                if existing_idx is not None:
-                    already_msg = get_persona_response("fav_exists", persona, title=track_title)
-                    self._unlock_session()
-                    await self._notify(guild, f"❤️ **[Garmin]** {user_name}: **{track_title}** is already in your favorites! ({len(user_list)} saved)")
-                    asyncio.create_task(speak_in_voice(guild, already_msg, persona=persona, chime="understood"))
-                    return
-
-                clean_fav = {
-                    "id": cur.get("id") or track_id or track_title,
-                    "title": track_title,
-                    "artist": track_artist,
-                    "length": cur.get("length") or "—",
-                    "cover_url": cur.get("cover_url") or (f"https://api.juicevault.xyz/cdn/music/covers/{cur.get('id')}" if cur.get("id") else ""),
-                    "url": cur.get("url") or cur.get("webpage_url") or "",
-                    "_external": cur.get("_external", False),
-                    "_source": cur.get("_source", "JuiceVault"),
-                    "added_at": int(time.time()),
-                }
-                user_list.insert(0, clean_fav)
-                bot_favs[user_name.lower()] = user_list
-                if hasattr(self.cog, "web_remote") and self.cog.web_remote:
-                    self.cog.web_remote._user_favorites = bot_favs
-                    try:
-                        await self.cog.web_remote.config.favorites.set(bot_favs)
-                    except Exception:
-                        pass
-
-                count = len(user_list)
-                success_speech = get_persona_response("fav_saved", persona, title=track_title)
-                self._unlock_session()
-                await self._notify(guild, f"❤️ **[Garmin]** {user_name}: *\"{text}\"* ➔ Saved **{track_title}** by {track_artist} to favorites! ({count} saved) ⭐")
-                asyncio.create_task(speak_in_voice(guild, success_speech, persona=persona, chime="understood"))
-                return
-
-            # PRECEDENCE 12: LEAVE / DISCONNECT
-            if re.search(r'\b(?:leave|disconnect|exit|go\s+away|bye|goodbye)\b', clean_cmd, re.I):
-                bye_speech = get_persona_response("bye", persona)
-                self._unlock_session()
-                await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Left voice channel! 👋")
-                try:
-                    await asyncio.wait_for(speak_in_voice(guild, bye_speech, persona=persona, chime="understood"), timeout=2.5)
-                except Exception:
-                    pass
-                await self.cog.config.guild(guild).enabled.set(False)
-                try:
-                    await self.cog.config.guild(guild).saved_session.set(None)
-                    getattr(self.bot, "_jv_data", {}).get("saved_sessions", {}).pop(self.guild_id, None)
-                except Exception:
-                    pass
-                await self.cog._stop(self.guild_id, disconnect=True)
-                return
-
-            # PRECEDENCE 13: HELP / COMMANDS
-            is_help = (
-                re.search(r'\b(?:help|commands?|what\s+can\s+(?:you|u)\s+do|what\s+(?:can|do)\s+i\s+say|help\s+me|can\s+you\s+help|show\s+(?:me\s+)?commands?|list\s+commands?|what\s+commands|how\s+to\s+use|how\s+do\s+i\s+use)\b', clean_cmd, re.I)
-                and not any(w in clean_cmd for w in ("play", "search", "save", "volume", "skip"))
-            )
-            if is_help:
-                help_speech = get_persona_response("help", persona)
-                self._unlock_session()
-                await self._notify(
-                    guild,
-                    "💡 **[Garmin]** **Voice Commands:**\n"
-                    "• *„Garmin play <song or artist>”* (Juice WRLD vault or YouTube)\n"
-                    "• *„Garmin play one of my favorite songs”*\n"
-                    "• *„Garmin skip”* / *„Garmin skip 10”* / *„Garmin previous”*\n"
-                    "• *„Garmin pause”* / *„Garmin resume”*\n"
-                    "• *„Garmin shuffle”* / *„Garmin loop”* / *„Garmin restart”*\n"
-                    "• *„Garmin set volume to 100”* / *„Garmin louder”* / *„Garmin mute”*\n"
-                    "• *„Garmin what's playing?”* / *„Garmin save this song”*\n"
-                    "• *„Garmin switch to mommy voice”* / *„Garmin anime voice”* / *„Garmin rude voice”*"
-                )
-                asyncio.create_task(speak_in_voice(guild, help_speech, persona=persona, chime="understood"))
-                return
-
-            # PRECEDENCE 14: DIRECT YOUTUBE SEARCH & PLAY
-            if "youtube" in clean_cmd or " yt" in clean_cmd or clean_cmd.startswith("yt "):
-                yt_q = _clean_music_query(clean_cmd)
-                if yt_q in ("it", "this", "that", "the song", "current song", "this song"):
-                    current = self.cog.current_tracks.get(self.guild_id)
-                    if current:
-                        yt_q = self.cog._track_text(current)
-                    else:
-                        yt_q = ""
-                if not yt_q:
-                    self._lock_session(user_id, duration=25.0)
-                    with self._lock:
-                        self._wake_windows[user_id] = now + 15.0
-                    if not hasattr(self.cog, "_pending_yt_voice"):
-                        self.cog._pending_yt_voice = {}
-                    self.cog._pending_yt_voice[self.guild_id] = {
-                        "user_id": user_id,
-                        "query": "",
-                        "lang": "en",
-                        "expires": time.time() + 20.0,
-                        "user_name": user_name,
-                        "awaiting_title": True,
-                    }
-                    prompt_speech = get_persona_response("search_yt_prompt", persona)
-                    await self._notify(guild, f"🎤 **[Garmin]** {user_name}: {prompt_speech} ⏳")
-                    try:
-                        await asyncio.wait_for(speak_in_voice(guild, prompt_speech, persona=persona, chime="understood"), timeout=4.5)
-                    except Exception:
-                        pass
-                    await play_beep_sound(guild, "listening")
-                    self._buffers.pop(user_id, None)
-                    self._last_speech.pop(user_id, None)
-                    return
-
-                print(f"[JuiceVault Voice] Direct YouTube request from {user_name}: '{yt_q}'")
-                self._lock_session(user_id, duration=35.0)
-                await self._search_and_play_youtube(guild, yt_q, user_name, persona=persona)
-                return
-
-            # PRECEDENCE 15: GENERIC SONG SEARCH & PLAY
-            # Requires explicit play intent verbs (play, search, find, listen, etc.)
-            # OR an explicit known artist name (Yeat, Carti, Travis Scott, Drake, etc.)
-            play_match = re.search(
-                r'\b(?:can\s+you\s+play|could\s+you\s+play|please\s+play|i\s+want\s+to\s+hear|let\'?s\s+hear|let\'?s\s+listen\s+to|'
-                r'play|search|search\s+for|find|put\s+on|listen\s+to|listen|stream)\b\s*'
-                r'(?:track|song)?\s*(?:by|from)?\s*(.+)$',
-                clean_cmd,
-                re.IGNORECASE
-            )
-            q = ""
-            if play_match:
-                q = play_match.group(1).strip()
-            elif _KNOWN_EXTERNAL_ARTISTS_REGEX.search(clean_cmd) and not any(w in clean_cmd for w in ("who is", "who's", "what is", "what's", "tell me", "help", "command")):
-                # Explicit known artist request without verb, e.g. "Garmin Yeat" or "Garmin Playboi Carti"
-                q = clean_cmd.strip()
-
-            if q:
-                try:
-                    clean_q = _clean_music_query(q)
-                    if clean_q:
-                        # 1. Check learned song query aliases for this guild
-                        learned_queries = await get_learned_song_queries(self.cog, self.guild_id)
-                        if clean_q in learned_queries:
-                            learned_track = learned_queries[clean_q]
-                            print(f"[JuiceVault Voice] Playing learned track mapping for '{clean_q}': {learned_track.get('title')}")
-                            await play_chime_and_proceed(guild)
-                            await self._play_track_now(guild, learned_track)
-                            self._unlock_session()
-                            track_name = learned_track.get("title") or clean_q
-                            await self._notify(guild, f"🧠 **[Garmin]** Playing learned song: **{track_name}** 🎶")
-                            return
-
-                        # Check if query matches known external artist directly
-                        is_external_artist = bool(_KNOWN_EXTERNAL_ARTISTS_REGEX.search(clean_q))
-
-                        # 2. Search JuiceVault internal archive (skip if known external artist)
-                        track = None
-                        if not is_external_artist:
-                            tracks = await self.cog.fetch_tracks()
-                            track = _find_best_archive_track(tracks, clean_q, self.cog)
-
-                        if track:
-                            await play_chime_and_proceed(guild)
-                            await self._play_track_now(guild, track)
-                            self._unlock_session()
-                            track_name = self.cog._track_text(track)
-                            await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Playing: **{track_name}** 🎶")
-                            return
-                        else:
-                            # 3. Not found in JuiceVault archive -> Direct YouTube playback!
-                            print(f"[JuiceVault Voice] Track '{clean_q}' not in archive (external={is_external_artist}) -> Direct YouTube playback")
-                            self._lock_session(user_id, duration=35.0)
-                            await self._search_and_play_youtube(guild, clean_q, user_name, persona=persona)
-                            return
-                except Exception as e:
-                    log.warning(f"[Garmin Voice Search] Error searching: {e}")
-
-            # Feedback when recognized speech was addressed to Garmin but didn't match known command
-            unrec_speech = get_persona_response("unrecognized", persona)
+            message = 'I did not understand that request. ' + HELP
+            await self._notify(guild, '[Garmin] ' + message)
+            asyncio.create_task(speak_in_voice(guild, message, persona=persona, chime='error'))
             self._unlock_session()
-            await self._notify(guild, f"🎤 **[Garmin]** {user_name}: *\"{text}\"* ➔ Command not recognized. Say *„Garmin help”* for available commands.")
-            asyncio.create_task(speak_in_voice(guild, unrec_speech, persona=persona, chime="error"))
 
         def _downsample_to_16k_mono(self, pcm_bytes: bytes) -> bytes:
             """Downsample Discord 48kHz 16-bit stereo PCM to 16kHz mono PCM using SIMD/NumPy when available."""
@@ -2952,22 +2340,29 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
             """Stage 2: High-accuracy active STT using local fast-whisper (CPU/RAM) or Groq Whisper Large v3 Turbo.
             Called ONLY when a user actively addresses Garmin or issues a command!"""
             # 1. Local fast-whisper if available (0 API calls, 0 network, runs on CPU/RAM)
-            local_model = _get_local_whisper_model()
-            if local_model:
-                try:
-                    import io
-                    wav_io = io.BytesIO(_pcm16_to_wav_bytes(mono_16k, sample_rate=16000, channels=1))
-                    segments, info = await asyncio.to_thread(local_model.transcribe, wav_io, beam_size=1, language="en")
-                    text = " ".join(s.text for s in segments).strip()
-                    if text:
-                        print(f"[JuiceVault Voice Local Whisper] ⚡ CPU: '{text}'")
-                        return text, "en-US"
-                except Exception as exc:
-                    print(f"[JuiceVault Voice Local Whisper] Error: {exc}")
+            def local_transcription():
+                # Whisper returns a lazy generator. Both model loading and consumption
+                # must run in the worker, or speech recognition blocks Discord audio.
+                local_model = _get_local_whisper_model()
+                if not local_model:
+                    return None
+                import io
+                wav_io = io.BytesIO(_pcm16_to_wav_bytes(mono_16k, sample_rate=16000, channels=1))
+                segments, _ = local_model.transcribe(wav_io, beam_size=1, language="en")
+                return " ".join(segment.text for segment in segments).strip()
+            try:
+                text = await asyncio.wait_for(asyncio.to_thread(local_transcription), timeout=3)
+                if text:
+                    return text, "en-US"
+            except Exception as exc:
+                print(f"[JuiceVault Voice] Local transcription unavailable: {type(exc).__name__}")
 
             # 2. Groq Cloud Whisper Large v3 Turbo (~60ms ultra-low latency)
             if groq_key:
-                groq_text, groq_lang = await _recognize_speech_groq(mono_16k, groq_key, prompt=prompt)
+                try:
+                    groq_text, groq_lang = await asyncio.wait_for(_recognize_speech_groq(mono_16k, groq_key, prompt=prompt), timeout=3)
+                except Exception:
+                    groq_text = None
                 if groq_text:
                     print(f"[JuiceVault Voice Groq] ⚡ Whisper Large v3 Turbo: '{groq_text}'")
                     return groq_text, "en-US"
@@ -3028,6 +2423,10 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
             self._unlock_session()
             if hasattr(self, "_worker_task") and not self._worker_task.done():
                 self._worker_task.cancel()
+            for task in getattr(self, "_all_dispatch_tasks", set()):
+                task.cancel()
+            self._dispatch_tasks.clear()
+            self._all_dispatch_tasks.clear()
             _active_sinks.pop(self.guild_id, None)
 
 

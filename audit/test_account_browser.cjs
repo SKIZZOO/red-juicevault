@@ -43,6 +43,10 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
      if(body.disconnect) {linked=false;data={ok:true};} else data={ok:true,code:'12345ABCDE',expires_in:300,command:'4jv linkaccount 12345ABCDE',prefix_required:false};
     } else data={ok:true,members:linked?[{id:'111',name:'Alice Discord'}]:[]};
    }
+   if(url.pathname==='/api/voice/command') {
+    calls.push({path:url.pathname,token:req.headers()['x-juicevault-account-token'],body:req.postDataJSON()});
+    data={ok:true,message:'Command completed.',library_changed:req.postDataJSON().text.includes('song')};
+   }
    if(url.pathname==='/api/playback/playfav') {
     calls.push({path:url.pathname,token:req.headers()['x-juicevault-account-token'],body:req.postDataJSON()});
    }
@@ -125,16 +129,16 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
   await page.getByRole('button',{name:'Disconnect Garmin',exact:true}).click();
   await page.waitForFunction(()=>document.getElementById('garminDisconnectBtn').style.display==='none');
   await page.evaluate(()=>{closeUserModal();currentState={track:{id:'voice-song',title:'Voice song'}};executeVoiceCommand('play my favorites')});
-  await page.waitForResponse(response=>response.url().includes('/api/playback/playfav'));
-  const voicePlay=calls.find(call=>call.path==='/api/playback/playfav');
+  await page.waitForResponse(response=>response.url().includes('/api/voice/command'));
+  const voicePlay=calls.find(call=>call.path==='/api/voice/command');
   assert.equal(voicePlay.token,'fixture-renewed');
-  assert.equal(voicePlay.body.item,'1');
+  assert.equal(voicePlay.body.text,'play my favorites');
   for (const command of ['save this song','save this song','remove this song from favorites']) {
-   const done=page.waitForResponse(response=>response.url().includes('/api/user/favorite'));
+   const done=page.waitForResponse(response=>response.url().includes('/api/voice/command'));
    await page.evaluate(command=>executeVoiceCommand(command),command);await done;
    await page.waitForFunction(()=>!favoriteUpdatePending);
   }
-  assert.deepEqual(calls.filter(call=>call.path==='/api/user/favorite').slice(-3).map(call=>call.body.action),['add','add','remove']);
+  assert.deepEqual(calls.filter(call=>call.path==='/api/voice/command').slice(-3).map(call=>call.body.text),['save this song','save this song','remove this song from favorites']);
   await page.waitForTimeout(5200);
   assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('vis-idle-focus-active')),false);
   await page.evaluate(()=>logoutUser());

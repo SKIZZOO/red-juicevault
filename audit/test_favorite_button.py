@@ -25,6 +25,16 @@ class FavoriteButtonTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.config.value['111']),1)
         self.assertNotIn('alice',self.config.value)
 
+    async def test_explicit_save_remove_is_idempotent_under_concurrent_requests(self):
+        song={'id':'song-1'}
+        # Remove must never add a missing favorite, including concurrent repeats.
+        await asyncio.gather(*(self.cog._update_discord_favorite(111,song,desired=False) for _ in range(2)))
+        self.assertEqual(self.config.value,{})
+        await asyncio.gather(*(self.cog._update_discord_favorite(111,song,desired=True) for _ in range(2)))
+        self.assertEqual(len(self.config.value['111']),1)
+        await asyncio.gather(*(self.cog._update_discord_favorite(111,song,desired=False) for _ in range(2)))
+        self.assertEqual(self.config.value['111'],[])
+
     async def test_text_command_toggle_behavior_is_preserved(self):
         self.assertTrue((await self.cog._update_discord_favorite(111,{'id':'song-1'}))['added'])
         self.assertFalse((await self.cog._update_discord_favorite(111,{'id':'song-1'}))['added'])
