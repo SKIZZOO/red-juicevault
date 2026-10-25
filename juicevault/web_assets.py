@@ -3253,8 +3253,6 @@ HTML_INDEX = """<!DOCTYPE html>
     .topbar-inner #voiceBadge { display:none !important; }
     #garminLinkPanel { margin-top:16px; padding:14px; background:rgba(168,85,247,.045); border:1px solid rgba(183,147,235,.16); border-radius:13px; font-size:12px; line-height:1.6; }
     #garminLinkStatus { color:var(--text-sub); margin:5px 0 10px; }
-    #garminLinkCode[hidden] { display:none; }
-    #garminLinkCode { display:block; padding:10px 12px; margin-top:10px; background:rgba(0,0,0,.25); border-radius:8px; color:#dec4ff; overflow-wrap:anywhere; font:12px 'JetBrains Mono',monospace; }
     @media (min-width:860px) and (max-width:1199px) {
       header.app-header { padding:12px 24px 9px; }
       .topbar-inner { grid-template-columns:auto 1fr; gap:10px; }
@@ -3278,6 +3276,51 @@ HTML_INDEX = """<!DOCTYPE html>
       .topbar-inner #headerUserBadge { border-radius:12px; }
     }
     @media (max-width:359px) { .topbar-connection { display:none; } .topbar-inner .header-meta { gap:4px !important; } header.app-header { padding:0 10px !important; } }
+  </style>
+  <style id="settingsRefresh">
+    #tab-settings > .ui-card { padding:24px; }
+    #tab-settings .section-title { font-size:22px; letter-spacing:-.04em; }
+    #tab-settings .section-header { border:0; margin-bottom:0; padding-bottom:5px; }
+    .settings-lede { font-size:12px; color:var(--text-sub); line-height:1.6; margin-bottom:20px; }
+    .settings-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:4px; margin-bottom:24px; background:rgba(0,0,0,.2); border:1px solid var(--border); border-radius:13px; }
+    .settings-tabs button { border:0; border-radius:9px; min-height:42px; padding:8px; background:transparent; color:#a69db6; font-size:12px; font-weight:600; cursor:pointer; }
+    .settings-tabs button[aria-selected="true"] { background:rgba(168,85,247,.15); color:#e7d4ff; box-shadow:inset 0 0 0 1px rgba(185,143,242,.18); }
+    #tab-settings .settings-group[hidden] { display:none !important; }
+    #tab-settings .settings-group { margin:0; }
+    #tab-settings .settings-group-title { text-transform:none; font-size:14px; letter-spacing:-.015em; color:#e6dfee; margin-bottom:12px; gap:9px; }
+    #tab-settings .settings-group-title .icon-svg { color:var(--accent); width:16px !important; height:16px !important; }
+    #tab-settings .settings-card { padding:0 18px; gap:0; border-radius:15px; background:rgba(255,255,255,.012); }
+    #tab-settings .setting-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:20px; padding:20px 0; align-items:center; }
+    #tab-settings .setting-row:last-child { padding-bottom:20px; }
+    #tab-settings .setting-label { font-size:13px; font-weight:600; }
+    #tab-settings .setting-desc { font-size:11px; line-height:1.65; margin-top:5px; color:#9d94ad; max-width:380px; }
+    #tab-settings .setting-action { max-width:100%; min-width:0; }
+    #tab-settings .pill-selector { max-width:100%; flex-wrap:wrap; padding:4px; border-radius:10px; }
+    #tab-settings .pill-opt { min-height:34px; padding:7px 10px; font-size:11px; }
+    .switch-toggle:focus-within .switch-slider { outline:2px solid #d2b7ff; outline-offset:3px; }
+    #tab-settings .color-swatch-row { flex-wrap:wrap; padding:4px; }
+    #tab-settings .color-swatch { width:30px; height:30px; padding:0; }
+    #tab-settings .setting-action > button { min-height:38px; border-radius:9px; }
+    #tab-settings .btn-badge { color:#a69bb7; background:rgba(168,85,247,.05); border:1px solid var(--border); white-space:nowrap; }
+    .garmin-command[hidden] { display:none !important; }
+    .garmin-command { display:flex; align-items:center; gap:8px; margin-top:12px; }
+    #userSheet #garminLinkCode { min-width:0; flex:1; width:100%; padding:11px; font:12px 'JetBrains Mono',monospace; color:#e0caff; -webkit-user-select:text !important; user-select:text !important; cursor:text; }
+    #garminCopyBtn { flex-shrink:0; padding:11px; min-height:40px; font-size:11px; }
+    @media (max-width:1200px) { #tab-settings .setting-row { grid-template-columns:1fr; gap:12px; } #tab-settings .setting-desc { max-width:none; } }
+    @media (max-width:859px) { nav.mobile-nav { top:64px; box-sizing:border-box; width:calc(100% - 32px); margin:10px 16px 0; } }
+    @media (max-width:620px) {
+      #tab-settings > .ui-card { padding:18px 14px; }
+      #tab-settings .section-title { font-size:20px; }
+      #tab-settings .section-header > div { gap:4px !important; }
+      #tab-settings .section-header .btn-badge { font-size:9px !important; padding:4px 6px !important; }
+      .settings-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:20px; }
+      .settings-tabs button { min-height:44px; }
+      #tab-settings .settings-card { padding:0 14px; }
+      #tab-settings .pill-opt { min-height:38px; }
+      .garmin-command { align-items:stretch; flex-direction:column; }
+      #userSheet #garminLinkCode { flex:auto; font-size:11px; }
+      #garminCopyBtn { justify-content:center; }
+    }
   </style>
 </head>
 <body>
@@ -3356,6 +3399,10 @@ HTML_INDEX = """<!DOCTYPE html>
     <button class="nav-btn" id="mobileBtnSounds" onclick="switchMobileNav('soundboard')">
       <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/></svg>
       <span>Sounds</span>
+    </button>
+    <button class="nav-btn" id="mobileBtnSettings" onclick="switchMobileNav('settings')">
+      <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+      <span>Settings</span>
     </button>
   </nav>
 
@@ -4005,48 +4052,47 @@ HTML_INDEX = """<!DOCTYPE html>
         <div class="tab-content" id="tab-settings">
           <div class="ui-card" style="margin-bottom:14px;">
             <div class="section-header">
-              <span class="section-title">
-                <svg class="icon-svg" style="color:var(--accent);" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                Remote &amp; Studio Settings
-              </span>
+              <span class="section-title">Settings</span>
               <div style="display:flex; align-items:center; gap:8px;">
                 <button class="btn-tab-help" onclick="openTutorialPopup('settings')" title="View Settings Guide">
                   <svg class="icon-svg" style="width:12px;height:12px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                   <span>Guide</span>
                 </button>
-                <span class="btn-badge" style="font-size:0.68rem; padding:2px 8px;">Auto-Saved</span>
+                <span class="btn-badge" style="font-size:0.68rem; padding:2px 8px;">Saved on this device</span>
               </div>
             </div>
 
+            <p class="settings-lede">Adjust playback, personalize your player, and manage your account.</p>
+            <div class="settings-tabs" role="tablist" aria-label="Settings sections"><button type="button" role="tab" id="settingsTab-audio" aria-controls="settingsPanel-audio" aria-selected="true" tabindex="0" onclick="switchSettingsSection('audio')" onkeydown="handleSettingsTabKey(event)">Audio</button><button type="button" role="tab" id="settingsTab-appearance" aria-controls="settingsPanel-appearance" aria-selected="false" tabindex="-1" onclick="switchSettingsSection('appearance')" onkeydown="handleSettingsTabKey(event)">Appearance</button><button type="button" role="tab" id="settingsTab-account" aria-controls="settingsPanel-account" aria-selected="false" tabindex="-1" onclick="switchSettingsSection('account')" onkeydown="handleSettingsTabKey(event)">Account &amp; Garmin</button><button type="button" role="tab" id="settingsTab-maintenance" aria-controls="settingsPanel-maintenance" aria-selected="false" tabindex="-1" onclick="switchSettingsSection('maintenance')" onkeydown="handleSettingsTabKey(event)">Storage &amp; reset</button></div>
             <!-- Group 1: Audio & Studio Streaming -->
-            <div class="settings-group">
+            <section class="settings-group" role="tabpanel" id="settingsPanel-audio" aria-labelledby="settingsTab-audio">
               <div class="settings-group-title">
                 <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-                Audio &amp; Synchronization
+                Playback &amp; audio
               </div>
               <div class="settings-card">
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Listen Together Buffer Latency</div>
-                    <div class="setting-desc">Adaptive PLL clock buffer mode. Gecko/Zen and Firefox users should keep Stable to prevent audio clicks.</div>
+                    <div class="setting-label">Streaming stability</div>
+                    <div class="setting-desc">Choose Stable if you hear clicks or dropouts. Faster modes respond sooner with less buffering.</div>
                   </div>
                   <div class="setting-action">
                     <div class="pill-selector" id="settingLatencySelector">
-                      <button class="pill-opt" data-val="low" onclick="setLatencyMode('low')">Ultra (250ms)</button>
+                      <button class="pill-opt" data-val="low" onclick="setLatencyMode('low')">Fast</button>
                       <button class="pill-opt" data-val="balanced" onclick="setLatencyMode('balanced')">Balanced</button>
-                      <button class="pill-opt active" data-val="stable" onclick="setLatencyMode('stable')">Stable (Gecko)</button>
+                      <button class="pill-opt active" data-val="stable" onclick="setLatencyMode('stable')">Stable</button>
                     </div>
                   </div>
                 </div>
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Volume Wheel Velocity Curve</div>
-                    <div class="setting-desc">1% per deliberate scroll notch. Flicking fast accelerates dynamically to 2%–5% with gradual smoothing.</div>
+                    <div class="setting-label">Volume scrolling</div>
+                    <div class="setting-desc">Use a fixed 1% step or speed up volume changes when you scroll quickly.</div>
                   </div>
                   <div class="setting-action">
                     <div class="pill-selector" id="settingVolCurveSelector">
-                      <button class="pill-opt active" data-val="adaptive" onclick="setVolWheelCurve('adaptive')">Adaptive (1%–5%)</button>
+                      <button class="pill-opt active" data-val="adaptive" onclick="setVolWheelCurve('adaptive')">Adaptive</button>
                       <button class="pill-opt" data-val="linear" onclick="setVolWheelCurve('linear')">Fixed 1%</button>
                     </div>
                   </div>
@@ -4054,12 +4100,12 @@ HTML_INDEX = """<!DOCTYPE html>
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Soundboard Browser Preview</div>
-                    <div class="setting-desc">Audition meme sound clips directly in your browser before triggering on Discord.</div>
+                    <div class="setting-label">Preview soundboard clips</div>
+                    <div class="setting-desc">Listen to clips on this device before playing them in Discord.</div>
                   </div>
                   <div class="setting-action">
                     <label class="switch-toggle">
-                      <input type="checkbox" id="settingSbPreviewToggle" onchange="setSoundboardPreview(this.checked)">
+                      <input type="checkbox" id="settingSbPreviewToggle" aria-label="Preview soundboard clips" onchange="setSoundboardPreview(this.checked)">
                       <span class="switch-slider"></span>
                     </label>
                   </div>
@@ -4067,101 +4113,101 @@ HTML_INDEX = """<!DOCTYPE html>
 
                 <div class="setting-row" id="settingSbVolRow">
                   <div class="setting-info">
-                    <div class="setting-label">Soundboard Preview Volume</div>
-                    <div class="setting-desc">Volume gain applied to local in-browser soundboard previews.</div>
+                    <div class="setting-label">Preview volume</div>
+                    <div class="setting-desc">Adjust the loudness of soundboard previews on this device.</div>
                   </div>
                   <div class="setting-action" style="display:flex; align-items:center; gap:8px;">
-                    <input type="range" min="0" max="1" step="0.05" value="0.75" id="settingSbVolSlider" style="width:100px; accent-color:var(--accent);" oninput="setSoundboardPreviewVol(this.value)">
+                    <input type="range" min="0" max="1" step="0.05" value="0.75" id="settingSbVolSlider" aria-label="Preview volume" style="width:100px; accent-color:var(--accent);" oninput="setSoundboardPreviewVol(this.value)">
                     <span id="settingSbVolPct" style="font-size:0.75rem; color:var(--text-muted); font-family:'JetBrains Mono',monospace; min-width:32px;">75%</span>
                   </div>
                 </div>
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Hardware Media Keys &amp; Lockscreen</div>
-                    <div class="setting-desc">Allows keyboard media keys, headphone controls, and gaming mouse buttons to control playback.</div>
+                    <div class="setting-label">Media keys &amp; lock screen</div>
+                    <div class="setting-desc">Use media keys and lock-screen controls when your browser supports them.</div>
                   </div>
                   <div class="setting-action">
                     <label class="switch-toggle">
-                      <input type="checkbox" id="settingMediaSessionToggle" checked onchange="setLockScreenControls(this.checked)">
+                      <input type="checkbox" id="settingMediaSessionToggle" aria-label="Media keys and lock screen" checked onchange="setLockScreenControls(this.checked)">
                       <span class="switch-slider"></span>
                     </label>
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
 
             <!-- Group 2: Theme & Visual Appearance -->
-            <div class="settings-group">
+            <section class="settings-group" role="tabpanel" id="settingsPanel-appearance" aria-labelledby="settingsTab-appearance" hidden>
               <div class="settings-group-title">
                 <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/></svg>
-                Theme &amp; Visual Appearance
+                Player appearance
               </div>
               <div class="settings-card">
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Accent Theme Palette</div>
-                    <div class="setting-desc">Custom neon highlight and glow color across cards, sliders, and buttons.</div>
+                    <div class="setting-label">Accent color</div>
+                    <div class="setting-desc">Choose the highlight color for your player and controls.</div>
                   </div>
                   <div class="setting-action">
                     <div class="color-swatch-row">
-                      <div class="color-swatch active" style="background:#a855f7; color:#a855f7;" data-theme="purple" onclick="setThemeAccent('purple')" title="Neon Purple (Default)"></div>
-                      <div class="color-swatch" style="background:#38bdf8; color:#38bdf8;" data-theme="cyan" onclick="setThemeAccent('cyan')" title="Electric Cyan"></div>
-                      <div class="color-swatch" style="background:#f43f5e; color:#f43f5e;" data-theme="rose" onclick="setThemeAccent('rose')" title="Rose Pink"></div>
-                      <div class="color-swatch" style="background:#10b981; color:#10b981;" data-theme="green" onclick="setThemeAccent('green')" title="Emerald Green"></div>
-                      <div class="color-swatch" style="background:#f59e0b; color:#f59e0b;" data-theme="gold" onclick="setThemeAccent('gold')" title="Cyber Gold"></div>
+                      <button type="button" class="color-swatch active" style="background:#a855f7; color:#a855f7;" data-theme="purple" onclick="setThemeAccent('purple')" title="Neon Purple (Default)" aria-label="Neon Purple (Default)"></button>
+                      <button type="button" class="color-swatch" style="background:#38bdf8; color:#38bdf8;" data-theme="cyan" onclick="setThemeAccent('cyan')" title="Electric Cyan" aria-label="Electric Cyan"></button>
+                      <button type="button" class="color-swatch" style="background:#f43f5e; color:#f43f5e;" data-theme="rose" onclick="setThemeAccent('rose')" title="Rose Pink" aria-label="Rose Pink"></button>
+                      <button type="button" class="color-swatch" style="background:#10b981; color:#10b981;" data-theme="green" onclick="setThemeAccent('green')" title="Emerald Green" aria-label="Emerald Green"></button>
+                      <button type="button" class="color-swatch" style="background:#f59e0b; color:#f59e0b;" data-theme="gold" onclick="setThemeAccent('gold')" title="Cyber Gold" aria-label="Cyber Gold"></button>
                     </div>
                   </div>
                 </div>
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Album Art Geometry</div>
-                    <div class="setting-desc">Shape geometry for current song artwork on the main player card.</div>
+                    <div class="setting-label">Album artwork</div>
+                    <div class="setting-desc">Choose the shape of the artwork on the player.</div>
                   </div>
                   <div class="setting-action">
                     <div class="pill-selector" id="settingCoverShapeSelector">
-                      <button class="pill-opt active" data-val="modern" onclick="setCoverShape('modern')">Modern (16px)</button>
-                      <button class="pill-opt" data-val="squircle" onclick="setCoverShape('squircle')">Squircle (28px)</button>
-                      <button class="pill-opt" data-val="circle" onclick="setCoverShape('circle')">Vinyl Disc</button>
+                      <button class="pill-opt active" data-val="modern" onclick="setCoverShape('modern')">Square</button>
+                      <button class="pill-opt" data-val="squircle" onclick="setCoverShape('squircle')">Rounded</button>
+                      <button class="pill-opt" data-val="circle" onclick="setCoverShape('circle')">Circle</button>
                     </div>
                   </div>
                 </div>
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Glassmorphism Blur Filter</div>
-                    <div class="setting-desc">Backdrop blur intensity for navigation headers and cards. Turn off for maximum FPS on low-power devices.</div>
+                    <div class="setting-label">Background blur</div>
+                    <div class="setting-desc">Adjust the soft background blur. Turn it off to reduce graphics work.</div>
                   </div>
                   <div class="setting-action">
                     <div class="pill-selector" id="settingGlassSelector">
-                      <button class="pill-opt" data-val="none" onclick="setGlassBlur('none')">Flat (0px)</button>
-                      <button class="pill-opt active" data-val="frosted" onclick="setGlassBlur('frosted')">Frosted (16px)</button>
-                      <button class="pill-opt" data-val="deep" onclick="setGlassBlur('deep')">Deep (28px)</button>
+                      <button class="pill-opt" data-val="none" onclick="setGlassBlur('none')">Off</button>
+                      <button class="pill-opt active" data-val="frosted" onclick="setGlassBlur('frosted')">Soft</button>
+                      <button class="pill-opt" data-val="deep" onclick="setGlassBlur('deep')">Strong</button>
                     </div>
                   </div>
                 </div>
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Dynamic Ambient Aurora Waves</div>
-                    <div class="setting-desc">Default backdrop effect initialized when remote opens. Seamless reactive audio pulse.</div>
+                    <div class="setting-label">Animated background</div>
+                    <div class="setting-desc">Show ambient waves when you open the remote.</div>
                   </div>
                   <div class="setting-action">
                     <label class="switch-toggle">
-                      <input type="checkbox" id="settingAuroraToggle" checked onchange="setAuroraDefaultToggle(this.checked)">
+                      <input type="checkbox" id="settingAuroraToggle" aria-label="Animated background" checked onchange="setAuroraDefaultToggle(this.checked)">
                       <span class="switch-slider"></span>
                     </label>
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
 
             <!-- Group 3: JuiceVault.xyz Account Integration -->
-            <div class="settings-group">
+            <section class="settings-group" role="tabpanel" id="settingsPanel-account" aria-labelledby="settingsTab-account" hidden>
               <div class="settings-group-title">
                 <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                JuiceVault.xyz Account Sync
+                Account &amp; Garmin
               </div>
               <div class="settings-card">
                 <div class="setting-row">
@@ -4176,10 +4222,15 @@ HTML_INDEX = """<!DOCTYPE html>
                   </div>
                 </div>
 
+                <div class="setting-row">
+                  <div class="setting-info"><div class="setting-label">Garmin favorites</div><div class="setting-desc">Link your Discord identity to use your juice.v likes in Garmin voice commands.</div></div>
+                  <div class="setting-action"><button class="btn-kinetic btn-flat" style="padding:9px 12px;" onclick="openUserModal()">Manage Garmin link</button></div>
+                </div>
+
                 <div class="setting-row" id="settingUserSyncRow" style="display:none;">
                   <div class="setting-info">
                     <div class="setting-label">Sync Playlists &amp; Likes</div>
-                    <div class="setting-desc">Fetch and refresh your custom playlists and library from the official API.</div>
+                    <div class="setting-desc">Refresh your current juice.v likes and playlists.</div>
                   </div>
                   <div class="setting-action">
                     <button class="btn-kinetic btn-flat" style="padding:6px 12px; font-size:0.75rem;" onclick="loadJuiceVaultPlaylists(true)">
@@ -4188,19 +4239,19 @@ HTML_INDEX = """<!DOCTYPE html>
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
 
             <!-- Group 4: Storage & Maintenance -->
-            <div class="settings-group">
+            <section class="settings-group" role="tabpanel" id="settingsPanel-maintenance" aria-labelledby="settingsTab-maintenance" hidden>
               <div class="settings-group-title">
                 <svg class="icon-svg" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                Cache &amp; Reset
+                Storage &amp; reset
               </div>
               <div class="settings-card">
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Clear Remote Web Cache</div>
-                    <div class="setting-desc">Clears cached track queues, soundboard samples, and temporary browser storage.</div>
+                    <div class="setting-label">Clear cached playback data</div>
+                    <div class="setting-desc">Refresh saved player and queue snapshots on this device.</div>
                   </div>
                   <div class="setting-action">
                     <button class="btn-kinetic btn-flat" style="padding:6px 12px; font-size:0.75rem;" onclick="clearAppCache()">
@@ -4211,8 +4262,8 @@ HTML_INDEX = """<!DOCTYPE html>
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Reset Tab Guides &amp; Walkthrough Popups</div>
-                    <div class="setting-desc">Re-enables the 1-time animated walkthrough popups across Search, Library, Sounds, Shortcuts, and Settings.</div>
+                    <div class="setting-label">Show guides again</div>
+                    <div class="setting-desc">Bring back the short guides for each part of the remote.</div>
                   </div>
                   <div class="setting-action">
                     <button class="btn-kinetic btn-flat" style="padding:6px 12px; font-size:0.75rem;" onclick="resetAllTabTutorials()">
@@ -4223,17 +4274,17 @@ HTML_INDEX = """<!DOCTYPE html>
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Factory Reset Remote Settings</div>
-                    <div class="setting-desc">Restores all visual and audio settings back to original factory defaults.</div>
+                    <div class="setting-label">Reset preferences</div>
+                    <div class="setting-desc">Restore the audio and appearance options on this page to their defaults.</div>
                   </div>
                   <div class="setting-action">
                     <button class="btn-kinetic btn-flat" style="padding:6px 12px; font-size:0.75rem; color:var(--danger);" onclick="resetAllSettings()">
-                      Reset Defaults
+                      Reset preferences
                     </button>
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
           </div>
         </div>
       </div>
@@ -4520,7 +4571,10 @@ HTML_INDEX = """<!DOCTYPE html>
             <button class="btn-kinetic btn-flat" style="padding:8px 12px;" onclick="beginGarminLink()">Link Discord for Garmin</button>
             <button class="btn-kinetic btn-flat" id="garminDisconnectBtn" style="display:none;padding:8px 12px;" onclick="disconnectGarmin()">Disconnect Garmin</button>
           </div>
-          <code id="garminLinkCode" hidden></code>
+          <div class="garmin-command" id="garminLinkCommand" hidden>
+            <input type="text" id="garminLinkCode" readonly aria-label="Discord account-link command" onclick="this.select()" onfocus="this.select()" spellcheck="false">
+            <button type="button" id="garminCopyBtn" class="btn-kinetic btn-flat" onclick="copyGarminLinkCommand()">Copy command</button>
+          </div>
         </div>
       </div>
 
@@ -5105,7 +5159,8 @@ HTML_INDEX = """<!DOCTYPE html>
         'queue': 'mobileBtnQueue',
         'search': 'mobileBtnSearch',
         'categories': 'mobileBtnLibrary',
-        'soundboard': 'mobileBtnSounds'
+        'soundboard': 'mobileBtnSounds',
+        'settings': 'mobileBtnSettings'
       };
       const targetMobId = MOBILE_TAB_MAP[tabId];
       if (targetMobId) {
@@ -5130,7 +5185,8 @@ HTML_INDEX = """<!DOCTYPE html>
         'queue': 'mobileBtnQueue',
         'search': 'mobileBtnSearch',
         'categories': 'mobileBtnLibrary',
-        'soundboard': 'mobileBtnSounds'
+        'soundboard': 'mobileBtnSounds',
+        'settings': 'mobileBtnSettings'
       };
       const targetMobId = MOBILE_TAB_MAP[tabId];
       if (targetMobId) {
@@ -7522,22 +7578,50 @@ HTML_INDEX = """<!DOCTYPE html>
           ? 'Synced with juice.v for ' + members.map(member => member.name).join(', ') + '. Garmin reads your current likes and saves changes on juice.v.'
           : 'Link your Discord identity once. Garmin will use your juice.v liked songs for play, save, and remove commands.';
         document.getElementById('garminDisconnectBtn').style.display = members.length ? 'inline-flex' : 'none';
-        if (members.length) document.getElementById('garminLinkCode').hidden = true;
+        if (members.length) hideGarminLinkCommand();
       } catch (error) { document.getElementById('garminLinkStatus').textContent = error.message; }
     }
+    function hideGarminLinkCommand() {
+      document.getElementById('garminLinkCommand').hidden = true;
+      document.getElementById('garminLinkCode').value = '';
+    }
+    async function copyGarminLinkCommand() {
+      const input = document.getElementById('garminLinkCode');
+      const command = input.value;
+      if (!command) return;
+      input.focus(); input.select(); input.setSelectionRange(0, command.length);
+      let copied = false;
+      try {
+        if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(command); copied = true;
+        }
+      } catch (_) {}
+      if (!copied) {
+        try { copied = document.execCommand('copy'); } catch (_) {}
+      }
+      if (input.value !== command) return;
+      if (copied) {
+        document.getElementById('garminCopyBtn').textContent = 'Copied';
+        showToast('Discord link command copied');
+      } else {
+        showToast('Command selected. Press Ctrl+C or use Copy in your browser.');
+      }
+    }
+
     async function beginGarminLink() {
       try {
         const data = await accountFetch('/api/user/garmin-link', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
         const code = document.getElementById('garminLinkCode');
-        code.hidden = false;
-        code.textContent = '[p]jv linkaccount ' + data.code;
-        document.getElementById('garminLinkStatus').textContent = "Run this command from your own Discord account using your bot's prefix in place of [p]. The code expires in 5 minutes. This lets Garmin read and update your juice.v liked songs. Reopen this panel after linking.";
+        document.getElementById('garminLinkCommand').hidden = false;
+        code.value = data.command || '[p]jv linkaccount ' + data.code;
+        document.getElementById('garminCopyBtn').textContent = 'Copy command';
+        document.getElementById('garminLinkStatus').textContent = (data.prefix_required !== false ? "Replace [p] with your bot's prefix, then run this command" : "Copy and run this command") + " from your own Discord account within 5 minutes. This lets Garmin read and update your juice.v liked songs. Reopen this panel after linking.";
       } catch (error) { document.getElementById('garminLinkStatus').textContent = error.message; }
     }
     async function disconnectGarmin() {
       try {
         await accountFetch('/api/user/garmin-link', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({disconnect:true}) });
-        document.getElementById('garminLinkCode').hidden = true;
+        hideGarminLinkCommand();
         await refreshGarminLink();
       } catch (error) { showToast(error.message); }
     }
@@ -7839,7 +7923,7 @@ HTML_INDEX = """<!DOCTYPE html>
       localStorage.removeItem('jv_username');
       localStorage.removeItem('jv_user');
       localStorage.removeItem('jv_likes');
-      document.getElementById('garminLinkCode').hidden = true;
+      hideGarminLinkCommand();
       document.getElementById('garminLinkStatus').textContent = '';
 
       const profileView = document.getElementById('userProfileView');
@@ -7896,7 +7980,7 @@ HTML_INDEX = """<!DOCTYPE html>
           if (cfg.latencyMode) currentLatencyMode = cfg.latencyMode;
           if (cfg.volWheelCurve) currentVolWheelCurve = cfg.volWheelCurve;
           if (cfg.sbPreview !== undefined) soundboardPreviewEnabled = !!cfg.sbPreview;
-          if (cfg.sbPreviewVol !== undefined) soundboardPreviewVol = parseFloat(cfg.sbPreviewVol) || 0.75;
+          if (cfg.sbPreviewVol !== undefined) { const volume = parseFloat(cfg.sbPreviewVol); soundboardPreviewVol = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.75; }
           if (cfg.lockScreen !== undefined) lockScreenControlsEnabled = !!cfg.lockScreen;
           if (cfg.auroraDefault !== undefined) auroraDefaultEnabled = !!cfg.auroraDefault;
         }
@@ -7944,6 +8028,7 @@ HTML_INDEX = """<!DOCTYPE html>
       }
       document.querySelectorAll('.color-swatch').forEach(el => {
         el.classList.toggle('active', el.getAttribute('data-theme') === theme);
+        el.setAttribute('aria-pressed', String(el.getAttribute('data-theme') === theme));
       });
       if (persist) {
         saveSettings();
@@ -7958,6 +8043,7 @@ HTML_INDEX = """<!DOCTYPE html>
       else if (shape === 'circle') document.body.classList.add('cover-shape-circle');
       document.querySelectorAll('#settingCoverShapeSelector .pill-opt').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-val') === shape);
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-val') === shape));
       });
       if (persist) {
         saveSettings();
@@ -7972,6 +8058,7 @@ HTML_INDEX = """<!DOCTYPE html>
       else if (mode === 'deep') document.body.classList.add('blur-frosted');
       document.querySelectorAll('#settingGlassSelector .pill-opt').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-val') === mode);
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-val') === mode));
       });
       if (persist) {
         saveSettings();
@@ -7983,6 +8070,7 @@ HTML_INDEX = """<!DOCTYPE html>
       currentLatencyMode = mode;
       document.querySelectorAll('#settingLatencySelector .pill-opt').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-val') === mode);
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-val') === mode));
       });
       restartLiveSyncLoop();
       if (persist) {
@@ -7995,6 +8083,7 @@ HTML_INDEX = """<!DOCTYPE html>
       currentVolWheelCurve = curve;
       document.querySelectorAll('#settingVolCurveSelector .pill-opt').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-val') === curve);
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-val') === curve));
       });
       if (persist) {
         saveSettings();
@@ -8007,7 +8096,7 @@ HTML_INDEX = """<!DOCTYPE html>
       const t = document.getElementById('settingSbPreviewToggle');
       if (t) t.checked = soundboardPreviewEnabled;
       const sbRow = document.getElementById('settingSbVolRow');
-      if (sbRow) sbRow.style.display = soundboardPreviewEnabled ? 'flex' : 'none';
+      if (sbRow) sbRow.style.display = soundboardPreviewEnabled ? 'grid' : 'none';
       if (persist) {
         saveSettings();
         showToast(`Soundboard preview: ${soundboardPreviewEnabled ? 'ON' : 'OFF'}`);
@@ -8015,7 +8104,8 @@ HTML_INDEX = """<!DOCTYPE html>
     }
 
     function setSoundboardPreviewVol(val, persist = true) {
-      soundboardPreviewVol = parseFloat(val) || 0.75;
+      const volume = parseFloat(val);
+      soundboardPreviewVol = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0.75;
       const sl = document.getElementById('settingSbVolSlider');
       if (sl) sl.value = soundboardPreviewVol;
       const pct = document.getElementById('settingSbVolPct');
@@ -8146,26 +8236,54 @@ HTML_INDEX = """<!DOCTYPE html>
 
     setInterval(checkAligningWatchdog, 500);
 
+    function switchSettingsSection(section) {
+      const sections = ['audio', 'appearance', 'account', 'maintenance'];
+      if (!sections.includes(section)) return;
+      sections.forEach(key => {
+        const selected = key === section;
+        const button = document.getElementById('settingsTab-' + key);
+        button.setAttribute('aria-selected', String(selected));
+        button.tabIndex = selected ? 0 : -1;
+        document.getElementById('settingsPanel-' + key).hidden = !selected;
+      });
+    }
+    function handleSettingsTabKey(event) {
+      const buttons = [...document.querySelectorAll('.settings-tabs [role="tab"]')];
+      const index = buttons.indexOf(event.currentTarget);
+      let next = index;
+      if (event.key === 'ArrowRight') next = (index + 1) % buttons.length;
+      else if (event.key === 'ArrowLeft') next = (index + buttons.length - 1) % buttons.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = buttons.length - 1;
+      else return;
+      event.preventDefault(); event.stopPropagation(); buttons[next].click(); buttons[next].focus();
+    }
+
     function renderSettingsUI() {
       document.querySelectorAll('.color-swatch').forEach(el => {
         el.classList.toggle('active', el.getAttribute('data-theme') === currentTheme);
+        el.setAttribute('aria-pressed', String(el.getAttribute('data-theme') === currentTheme));
       });
       document.querySelectorAll('#settingCoverShapeSelector .pill-opt').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-val') === currentCoverShape);
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-val') === currentCoverShape));
       });
       document.querySelectorAll('#settingGlassSelector .pill-opt').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-val') === currentGlassBlur);
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-val') === currentGlassBlur));
       });
       document.querySelectorAll('#settingLatencySelector .pill-opt').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-val') === currentLatencyMode);
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-val') === currentLatencyMode));
       });
       document.querySelectorAll('#settingVolCurveSelector .pill-opt').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-val') === currentVolWheelCurve);
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-val') === currentVolWheelCurve));
       });
       const tPreview = document.getElementById('settingSbPreviewToggle');
       if (tPreview) tPreview.checked = soundboardPreviewEnabled;
       const sbRow = document.getElementById('settingSbVolRow');
-      if (sbRow) sbRow.style.display = soundboardPreviewEnabled ? 'flex' : 'none';
+      if (sbRow) sbRow.style.display = soundboardPreviewEnabled ? 'grid' : 'none';
       const slVol = document.getElementById('settingSbVolSlider');
       if (slVol) slVol.value = soundboardPreviewVol;
       const pct = document.getElementById('settingSbVolPct');
@@ -8181,9 +8299,9 @@ HTML_INDEX = """<!DOCTYPE html>
       const setSyncRow = document.getElementById('settingUserSyncRow');
       if (currentJvUser) {
         if (setLbl) setLbl.innerText = `Connected (@${currentJvUser.username || 'User'})`;
-        if (setDesc) setDesc.innerText = `Signed in as ${currentJvUser.display_name || currentJvUser.username}. Real-time profile, playlists & likes synced.`;
+        if (setDesc) setDesc.innerText = `Signed in as ${currentJvUser.display_name || currentJvUser.username}. Likes and playlists refresh while this page is visible.`;
         if (setBtn) { setBtn.innerText = 'Account Profile'; setBtn.className = 'btn-kinetic btn-flat'; }
-        if (setSyncRow) setSyncRow.style.display = 'flex';
+        if (setSyncRow) setSyncRow.style.display = 'grid';
       } else {
         if (setLbl) setLbl.innerText = 'Account Status';
         if (setDesc) setDesc.innerText = 'Not signed in. Connect to sync your playlists and liked tracks.';
@@ -8198,6 +8316,7 @@ HTML_INDEX = """<!DOCTYPE html>
         currentSearchResults = [];
         localStorage.removeItem('jv_queue_cache');
         localStorage.removeItem('jv_cached_state');
+        localStorage.removeItem('jv_state_cache');
         showToast('App cache cleared successfully');
         loadQueue();
       } catch (e) {
@@ -8282,15 +8401,16 @@ HTML_INDEX = """<!DOCTYPE html>
         tip: '💡 Tip: Hotkeys operate globally anywhere on the web remote without needing to click the player.'
       },
       settings: {
-        title: 'Studio Remote & Audio Settings Guide',
-        sub: 'Latency buffer modes, smooth volume wheel & visual themes',
+        title: 'Settings guide',
+        sub: 'Playback, appearance, account and storage preferences',
         icon: '<svg class="icon-svg" style="width:18px;height:18px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
         steps: [
-          { badge: 'STEP 1 • BUFFER LATENCY', text: 'Keep on <strong>Stable (Gecko/Firefox)</strong> to prevent pops, or switch to <strong>Ultra (250ms)</strong> for near-zero lag.' },
-          { badge: 'STEP 2 • TACTILE WHEEL', text: 'Mouse wheel smoothly moves at <strong>1% per notch</strong>, accelerating dynamically on rapid spins.' },
-          { badge: 'STEP 3 • ACCENT THEMES', text: 'Choose from 5 neon accent color themes and customize live audio reactive backdrops.' }
+          { badge: 'AUDIO', text: 'Choose streaming stability, volume scrolling, previews, and media-key controls.' },
+          { badge: 'APPEARANCE', text: 'Choose your accent color, artwork shape, background blur, and ambient waves.' },
+          { badge: 'ACCOUNT & GARMIN', text: 'Connect juice.v, refresh your likes, and copy the Discord command to link Garmin.' },
+          { badge: 'STORAGE & RESET', text: 'Clear saved playback snapshots or restore the preferences on this page.' }
         ],
-        tip: '💡 Tip: All preferences auto-save to browser storage and persist on every session.'
+        tip: 'Preferences save automatically on this device.'
       },
       queue: {
         title: 'Queue & Playback Flow Guide',
@@ -9935,6 +10055,7 @@ HTML_INDEX = """<!DOCTYPE html>
         if (e.key === 'Escape') e.target.blur();
         return;
       }
+      if (['button', 'a', 'summary'].includes(tag) && e.key !== 'Escape') return;
       if (e.key === ' ' || e.code === 'Space') {
         e.preventDefault();
         action('toggle');

@@ -2845,6 +2845,20 @@ class JuiceVaultWebRemote:
             "data": fav_list[:200]
         })
 
+    async def _garmin_link_command(self, request, code):
+        prefix = None
+        getter = getattr(self.bot, "get_valid_prefixes", None)
+        if getter:
+            try:
+                prefixes = await getter(self._resolve_guild(request))
+                valid = [value for value in prefixes if isinstance(value, str) and len(value) <= 64
+                         and "\n" not in value and "\r" not in value]
+                prefix = next((value for value in valid if not value.startswith("<@")), valid[0] if valid else None)
+            except Exception:
+                pass
+        return {"command": f"{prefix if prefix is not None else '[p]'}jv linkaccount {code}",
+                "prefix_required": prefix is None}
+
     async def _api_garmin_link(self, request):
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
@@ -2864,7 +2878,8 @@ class JuiceVaultWebRemote:
                 await self.account_bridge.unlink_account(token)
                 return web.json_response({"ok": True})
             code = await self.account_bridge.begin(token, request.cookies.get("jv_refresh", ""))
-            return web.json_response({"ok": True, "code": code, "expires_in": 300})
+            return web.json_response({"ok": True, "code": code, "expires_in": 300,
+                                      **await self._garmin_link_command(request, code)})
         except AccountError as error:
             return self._account_error(error)
         except (ValueError, TypeError):

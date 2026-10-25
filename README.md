@@ -164,11 +164,13 @@ Default command prefix: `[p]` (e.g. `!jv` or `4jv`)
 [p]jv unlinkaccount               Disconnect your Discord identity from juice.v
 ```
 
-Sign in on the Web Remote with Google, Discord, or your juice.v password. In **Account > Garmin favorites**, choose **Link Discord for Garmin**, then run the displayed command from your own Discord account within five minutes. The link uses your Discord ID, not a display-name match. Garmin's play/save/remove commands and the Discord favorites commands then use your current juice.v likes. Website voice commands use the account signed into that browser directly.
+Sign in on the Web Remote with Google, Discord, or your juice.v password. In **Account > Garmin favorites**, choose **Link Discord for Garmin**, then run the displayed command from your own Discord account within five minutes. The account panel provides a selectable command and a Copy command button, using the current server's bot prefix when available. The link uses your Discord ID, not a display-name match. Garmin's play/save/remove commands and the Discord favorites commands then use your current juice.v likes. Website voice commands use the account signed into that browser directly.
 
 Changes made through Garmin are saved on juice.v; website changes are read on the next Garmin command. The remote refreshes its account library every 30 seconds while visible. An unavailable or expired linked account reports a sync error instead of using a different library. Local favorites remain separate. Disconnect through the account panel or `[p]jv unlinkaccount`.
 
 Discord-to-account links persist in Red Config. Account credentials stay in bot memory and survive cog reloads; after a full bot restart, refresh the signed-in Web Remote to restore the session. Signing out ends the account session used by Garmin.
+
+The Discord player includes **Favorite current song**. It saves privately for the person who clicks it, using their linked juice.v account or their local favorites. Clicking an already-saved song confirms it is saved; the shared button does not remove it. The text `jv favorite` command continues to toggle a favorite.
 
 ### Garmin Voice AI Configuration
 ```text

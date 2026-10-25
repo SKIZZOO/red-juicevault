@@ -1821,6 +1821,49 @@ class JuiceVault(commands.Cog):
         await self.web_remote.account_bridge.unlink_discord(ctx.author.id)
         await ctx.send("Your Discord account is disconnected from juice.v. Garmin will use your local favorites.")
 
+    async def _update_discord_favorite(self, discord_id, track, display_name="", *, toggle=True):
+        """Save for the authenticated Discord identity; shared panel saves are idempotent."""
+        lock = getattr(self.bot, "_jv_favorite_lock", None)
+        if lock is None:
+            lock = self.bot._jv_favorite_lock = asyncio.Lock()
+        async with lock:
+            track_id = str(track.get("id") or track.get("songId") or "").strip()
+            title = str(track.get("title") or track.get("name") or "Untitled")
+            bridge = getattr(getattr(self, "web_remote", None), "account_bridge", None)
+            if bridge:
+                likes = await bridge.favorites(discord_id)
+                if likes is not None:
+                    exists = any(str(item.get("id")) == track_id for item in likes)
+                    if exists and not toggle:
+                        return {"added": True, "already_saved": True, "title": title, "source": "juice.v"}
+                    action = "remove" if exists else "add"
+                    if not await bridge.set_favorite(discord_id, track, action):
+                        raise AccountError(409, "Your account link changed. Try again.")
+                    return {"added": action == "add", "already_saved": False, "title": title, "source": "juice.v"}
+            if not hasattr(self.bot, "_jv_data"):
+                self.bot._jv_data = {}
+            favorites = dict(self.bot._jv_data.get("favorites", {}))
+            items = list(favorites.get(str(discord_id), []))
+            index = next((i for i, item in enumerate(items)
+                          if (track_id and str(item.get("id")) == track_id)
+                          or (not track_id and str(item.get("title", "")).casefold() == title.casefold())), None)
+            if index is not None and not toggle:
+                return {"added": True, "already_saved": True, "title": title, "source": "local"}
+            added = index is None
+            if added:
+                items.insert(0, {"id": track_id or title.casefold(), "title": title,
+                                 "artist": track.get("artist") or "Juice WRLD", "length": track.get("length") or "—",
+                                 "cover_url": track.get("cover_url") or "", "added_at": int(time.time())})
+            else:
+                items.pop(index)
+            favorites[str(discord_id)] = items
+            remote = getattr(self, "web_remote", None)
+            if remote:
+                await remote.config.favorites.set(favorites)
+                remote._user_favorites = favorites
+            self.bot._jv_data["favorites"] = favorites
+            return {"added": added, "already_saved": False, "title": title, "source": "local"}
+
     @jv.command(name="favorite", aliases=["fav", "like"])
     async def favorite_cmd(self, ctx, *, search_query: str = None):
         """Favorite or unfavorite the currently playing song or search query."""
@@ -1841,62 +1884,16 @@ class JuiceVault(commands.Cog):
                 await ctx.send("❌ No track is currently playing in this server.")
                 return
 
-        bridge = getattr(getattr(self, "web_remote", None), "account_bridge", None)
-        if bridge:
-            try:
-                likes = await bridge.favorites(ctx.author.id)
-                if likes is not None:
-                    song_id = str(track.get("id") or track.get("songId") or "")
-                    action = "remove" if any(str(item.get("id")) == song_id for item in likes) else "add"
-                    await bridge.set_favorite(ctx.author.id, track, action)
-                    await ctx.send("Removed from juice.v liked songs." if action == "remove" else "Saved to juice.v liked songs.")
-                    return
-            except AccountError as error:
-                await ctx.send(f"juice.v sync failed: {error}")
-                return
-
-        username = str(ctx.author.id)
-        author_name = ctx.author.display_name
-
-        if not hasattr(self.bot, "_jv_data"):
-            self.bot._jv_data = {}
-        bot_favs = self.bot._jv_data.setdefault("favorites", {})
-        user_list = bot_favs.setdefault(username, [])
-
-        track_id = str(track.get("id") or track.get("songId") or "").strip()
-        track_title = str(track.get("title") or track.get("name") or "").strip().lower()
-
-        existing = next((i for i, t in enumerate(user_list) if (track_id and str(t.get("id")) == track_id) or (track_title and str(t.get("title", "")).lower() == track_title)), None)
-
-        t_title = track.get("title") or track.get("name") or "Untitled"
-        t_artist = track.get("artist") or "Juice WRLD"
-
-        if existing is not None:
-            user_list.pop(existing)
-            action_msg = f"💔 Removed **{t_title}** from your favorites."
-        else:
-            clean_track = {
-                "id": track.get("id") or track_id or track_title,
-                "title": t_title,
-                "artist": t_artist,
-                "length": track.get("length") or "—",
-                "cover_url": track.get("cover_url") or (f"https://api.juicevault.xyz/cdn/music/covers/{track.get('id')}" if track.get("id") else ""),
-                "added_at": int(time.time()),
-            }
-            user_list.insert(0, clean_track)
-            action_msg = f"❤️ Added **{t_title}** by *{t_artist}* to your favorites! ({len(user_list)} saved)"
-
-        # Mirror under display name for easy Web Remote reference
-        bot_favs[author_name.lower()] = user_list
-
-        if hasattr(self, "web_remote") and self.web_remote:
-            self.web_remote._user_favorites = bot_favs
-            try:
-                await self.web_remote.config.favorites.set(bot_favs)
-            except Exception:
-                pass
-
-        await ctx.send(action_msg)
+        try:
+            saved = await self._update_discord_favorite(ctx.author.id, track, ctx.author.display_name)
+        except AccountError as error:
+            await ctx.send(f"Favorite sync failed: {error}")
+            return
+        except Exception:
+            await ctx.send("Could not save your favorite. Please try again.")
+            return
+        verb = "Saved to" if saved["added"] else "Removed from"
+        await ctx.send(f"{verb} your {saved['source']} favorites: **{saved['title']}**.")
 
     @jv.command(name="favorites", aliases=["favs", "likes"])
     async def favorites_cmd(self, ctx):

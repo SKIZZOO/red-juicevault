@@ -2,6 +2,7 @@ import discord
 from urllib.parse import quote_plus
 
 from .juicevault_ui import JuiceVaultPanelView
+from .account_client import AccountError
 from .lyrics import (
     build_lyrics_embeds,
     clean_song_title,
@@ -299,7 +300,26 @@ async def lyrics_button_callback(self, interaction: discord.Interaction):
     await interaction.response.send_message(embed=view.build_embed(), view=view, ephemeral=True)
 
 
+async def favorite_current_callback(self, interaction):
+    cog = self.panel.bot.get_cog("JuiceVault")
+    track = dict(cog.current.get(self.guild_id) or {}) if cog else {}
+    if not track:
+        await interaction.response.send_message("No track is currently playing.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    try:
+        saved = await cog._update_discord_favorite(interaction.user.id, track,
+                                                  interaction.user.display_name, toggle=False)
+        label = "Already saved in" if saved["already_saved"] else "Saved to"
+        await interaction.followup.send(f"{label} your {saved['source']} favorites: **{saved['title']}**.", ephemeral=True)
+    except AccountError as error:
+        await interaction.followup.send(f"Favorite sync failed: {error}", ephemeral=True)
+    except Exception:
+        await interaction.followup.send("Could not save your favorite. Please try again.", ephemeral=True)
+
+
 def patch_eq_controls():
+    JuiceVaultPanelView._favorite = favorite_current_callback
     JuiceVaultPanelView._eq = eq_button
     JuiceVaultPanelView._lyrics = lyrics_button_callback
 
@@ -356,6 +376,8 @@ def patch_eq_controls():
         # Row 2: Previous / Next ABOVE Repeat / Shuffle.
         add("⏮ Previous Song", discord.ButtonStyle.secondary, self._previous, "previous", 2, disabled=not has_history)
         add("Next Song ⏭", discord.ButtonStyle.primary, self._next, "next", 2, disabled=not playing)
+
+        add("Favorite current song", discord.ButtonStyle.secondary, self._favorite, "favorite", 2, disabled=not has_track)
 
         # Row 3: Repeat / Shuffle.
         add(

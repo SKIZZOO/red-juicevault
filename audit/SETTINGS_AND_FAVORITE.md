@@ -1,0 +1,11 @@
+# Settings, Discord favorite button, and copyable account linking
+
+Web settings now have Audio, Appearance, Account & Garmin, and Storage & reset sections, with shorter descriptions, larger controls, keyboard navigation, named switches and visible selected states. Phones have a Settings navigation button. Navigation fits within the viewport and sticks below the header. Settings controls no longer trigger player hotkeys when used with the keyboard.
+
+Preview volume correctly accepts and restores 0%; the previous parseFloat(value) || 0.75 expression treated zero as a missing value. Clearing cached playback data now removes the actual saved player snapshot key. Resetting preferences keeps pairing and account credentials.
+
+The Garmin link command is now a selectable, read-only input with a Copy command button. The backend supplies the current guild's command prefix when available; otherwise it explicitly asks the user to replace [p]. Clipboard permission failure falls back to the browser copy command and leaves the text selected for manual copying. No external clipboard service is used.
+
+The final persistent Discord panel now includes Favorite current song, disabled when no current track exists. Its callback snapshots the current track, defers privately, and saves for interaction.user.id. Linked users save to juice.v; unlinked users save to their own local list. Repeat clicks do not remove a favorite. The existing text favorite command shares the same implementation and preserves its toggle behavior. Local writes are serialized and only confirmed after persistence succeeds; linked errors do not fall back to a shared list.
+
+Validation: 55 Python regression tests, including actual panel construction, row/custom-ID limits, callback identity and track capture, linked API failure, concurrent local writes, idempotent button saves, and command-prefix resolution. Browser tests cover clipboard success/fallback/selection, four settings layouts, saved preferences, 0% persistence, keyboard interaction, account entry and safe resets. Existing account, audio seek/skip/resync and frontend injection checks pass. Screenshots use fixtures; the hosted bot needs a cog update/reload before the new controls appear.

@@ -40,7 +40,7 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
    if(url.pathname==='/api/user/garmin-link') {
     if(req.method()==='POST') {
      const body=req.postDataJSON();calls.push({path:url.pathname,body});
-     if(body.disconnect) {linked=false;data={ok:true};} else data={ok:true,code:'12345ABCDE',expires_in:300};
+     if(body.disconnect) {linked=false;data={ok:true};} else data={ok:true,code:'12345ABCDE',expires_in:300,command:'4jv linkaccount 12345ABCDE',prefix_required:false};
     } else data={ok:true,members:linked?[{id:'111',name:'Alice Discord'}]:[]};
    }
    if(url.pathname==='/api/playback/playfav') {
@@ -58,6 +58,7 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
    localStorage.setItem('jv_username','fake-cached-user');
    localStorage.setItem('jv_likes',JSON.stringify([{id:'old-user-private-song'}]));
    localStorage.setItem('jv_vis_idle_focus','true');
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copiedCommand=text;}}});
    window.openedUrls=[]; window.open=(url)=>{window.openedUrls.push(url);return null;};
   });
   await page.goto('https://juicevault.test/',{waitUntil:'domcontentloaded'});
@@ -100,8 +101,23 @@ const html = fs.readFileSync(process.argv[2], 'utf8');
   await page.evaluate(()=>openUserModal());
   assert.equal(await page.locator('#garminLinkCode').isVisible(),false);
   await page.getByRole('button',{name:'Link Discord for Garmin',exact:true}).click();
-  await page.waitForFunction(()=>document.getElementById('garminLinkCode').textContent.includes('12345ABCDE'));
+  await page.waitForFunction(()=>document.getElementById('garminLinkCode').value.includes('12345ABCDE'));
   assert.equal(await page.locator('#garminLinkCode').isVisible(),true);
+  assert.equal(await page.locator('#garminLinkCode').inputValue(),'4jv linkaccount 12345ABCDE');
+  assert.equal(await page.locator('#garminLinkCode').evaluate(input=>getComputedStyle(input).userSelect),'text');
+  await page.getByRole('button',{name:'Copy command',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.copiedCommand),'4jv linkaccount 12345ABCDE');
+  // Clipboard permission rejection must leave a working selection fallback.
+  await page.evaluate(()=>{
+    navigator.clipboard.writeText=async()=>{throw new Error('Permission denied');};
+    document.execCommand=command=>{window.fallbackCopy=command;window.copiedCommand=document.activeElement.value;return true;};
+  });
+  await page.getByRole('button',{name:'Copied',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.fallbackCopy),'copy');
+  assert.equal(await page.evaluate(()=>document.getElementById('garminLinkCode').selectionEnd-document.getElementById('garminLinkCode').selectionStart),'4jv linkaccount 12345ABCDE'.length);
+  fs.mkdirSync('audit/previews',{recursive:true});
+  await page.screenshot({path:'audit/previews/garmin-copy.png',animations:'disabled'});
+  await page.locator('#garminLinkPanel').screenshot({path:'audit/previews/garmin-copy-panel.png',animations:'disabled'});
   linked=true; // Discord's verified claim is exercised separately by Python integration tests.
   await page.evaluate(()=>refreshGarminLink());
   assert.ok((await page.locator('#garminLinkStatus').textContent()).includes('Alice Discord'));
