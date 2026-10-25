@@ -2,11 +2,10 @@
   "author": [
     "SKIZZOO"
   ],
-  "name": "JuiceVault",
-  "short": "24/7 JuiceVault music player for Red.",
-  "description": "Continuously plays audio from JuiceVault's Music archive in a Discord voice channel and loops the archive.",
-  "install_msg": "No system-wide FFmpeg install is required: this cog uses imageio-ffmpeg to provide FFmpeg from the Python environment. PyNaCl and davey are required for Discord voice. Then use [p]jv start while you are in the target voice channel.",
-  "end_user_data_statement": "Stores guild playback configuration, resume state, aggregate usage telemetry, and favorite tracks. Account favorites are keyed by verified JuiceVault username; anonymous favorites are shared. Legacy favorites remain stored until deleted. Web clients store remote and account credentials and cached likes in browser localStorage. When voice recognition is enabled, Discord audio may be sent to Groq for transcription; Edge TTS and media providers also receive requests. Cookies and API credentials configured by the owner persist in cog data. Uninstalling the cog does not automatically delete these records.",
+  "short": "JuiceVault music, Garmin commands, and a web remote for Red.",
+  "description": "Red-DiscordBot cogs for continuous JuiceVault music playback, queue and audio controls, a browser remote, and Garmin music commands. Includes optional Discord voice recognition and verified juice.v account linking for liked songs.",
+  "install_msg": "FFmpeg is provided by imageio-ffmpeg; a separate system installation is optional. Load with [p]load juicevault and use [p]jv start from a voice channel. For Discord voice commands, the bot owner must install the optional voice receive dependencies with [p]jv installvc, then use [p]jv vc on. Remote control is owner-paired with [p]jv remote. Read the README privacy and provider notes before enabling voice recognition or account linking.",
+  "end_user_data_statement": "Persists guild/channel IDs, playback configuration and resume/session state, learned wake words and song queries, aggregate usage counts, local favorite tracks keyed by Discord user ID (with legacy username/shared lists), and Discord user ID links to verified juice.v account IDs/usernames. Owner-configured Groq keys, media cookies, remote pairing tokens and tunnel credentials persist in cog data. Account access/refresh tokens and link codes remain in bot memory, and viewer IP addresses are held in memory for view counting. Browsers store pairing/account access tokens, preferences and playback state locally; account refresh tokens use an HttpOnly cookie. With Discord voice recognition enabled, buffered speech may be transcribed locally or sent to Google/Groq; transcripts may appear in bot logs and learned song queries. Browser microphone recognition uses the browser speech service. Spoken replies are sent to Microsoft Edge TTS; media and account actions contact their respective providers. Unlink/sign-out controls remove account access; removing this cog does not automatically erase stored cog data, browser data or operator-managed logs. See README for details.",
   "requirements": [
     "aiohttp",
     "imageio-ffmpeg>=0.5",
@@ -20,6 +19,19 @@
     "music",
     "audio",
     "juicevault",
-    "24/7"
-  ]
+    "24/7",
+    "web",
+    "voice",
+    "favorites"
+  ],
+  "min_bot_version": "3.5.0",
+  "min_python_version": [
+    3,
+    9,
+    0
+  ],
+  "hidden": false,
+  "disabled": false,
+  "type": "COG",
+  "required_cogs": {}
 }

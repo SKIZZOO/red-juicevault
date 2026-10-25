@@ -10,6 +10,7 @@ _submodules = [
     "network_safety",
     "account_client",
     "account_bridge",
+    "assistant",
     "web_assets",
     "soundboard",
     "juicevault",

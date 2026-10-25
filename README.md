@@ -115,15 +115,15 @@ Activate Garmin by speaking **"Hey Garmin"** or **"Garmin"**, followed immediate
 
 | Functional Category | Spoken Voice Commands |
 | :--- | :--- |
-| **Playback Control** | *"skip"*, *"next"*, *"skip this song"*, *"skip 10"*, *"previous"*, *"restart"*, *"pause"*, *"resume"*, *"stop"* |
-| **Seeking & Scrubbing** | *"forward 10"*, *"skip 10s"*, *"back 10"*, *"rewind 10"* |
-| **Volume Adjustment** | *"volume 80"*, *"set volume to 50%"*, *"louder"*, *"quieter"*, *"mute"*, *"unmute"* |
-| **Queue & Mode** | *"shuffle"*, *"random"*, *"loop"*, *"repeat"*, *"toggle loop"* |
-| **Track Information** | *"what's playing?"*, *"what is this song?"*, *"who sings this?"*, *"song info"* |
-| **Personal Favorites** | *"save this song"*, *"add to favorites"*, *"play one of my favorite songs"*, *"remove from favorites"* |
-| **Catalog & Search** | *"play robbery"*, *"play Yeat"*, *"play Carti"*, *"search YouTube for \<query\>"* |
+| **Playback Control** | *"skip"*, *"next song"*, *"skip ten songs"*, *"previous"*, *"restart"*, *"pause"*, *"resume"*, *"stop"* |
+| **Seeking & Scrubbing** | *"skip ten seconds"*, *"go back twenty seconds"*, *"jump to 1:30"* |
+| **Volume Adjustment** | *"volume 80"*, *"set volume to fifty percent"*, *"louder"*, *"quieter"*, *"mute"*, *"unmute"* |
+| **Queue & Mode** | *"shuffle"*, *"loop"*, *"repeat on"*, *"repeat off"* |
+| **Track Information** | *"what is playing?"*, *"what is this song?"*, *"status"* |
+| **Personal Favorites** | *"save this song"*, *"play my favorites"*, *"play all my favorites"*, *"remove this song from favorites"* |
+| **Catalog & Search** | *"play robbery"*, *"play Yeat"*, *"search for Righteous"* |
 | **Persona Selection** | *"switch to anime voice"*, *"switch to mommy voice"*, *"switch to rude voice"*, *"switch to natural voice"* |
-| **Session Control** | *"help"*, *"what can you do?"*, *"leave"*, *"disconnect"*, *"bye"* |
+| **Help** | *"help"*, *"what can you do?"*, *"cancel"* |
 
 ---
 
@@ -236,6 +236,20 @@ remaining aiohttp runtime advisories; this cog does not override Red's pinned pa
 ```
 
 ---
+
+## Privacy and external services
+
+JuiceVault stores server/channel IDs, player settings and resume state, aggregate usage statistics, learned wake words/song queries, and local favorites. New Discord favorites use the speaker's or clicker's Discord ID. Older username/shared favorites remain until removed. Linking an account stores the Discord ID and its verified juice.v account ID/username in Red Config; account access/refresh tokens and short-lived link codes stay in bot memory. Remote viewers' IP addresses are kept in memory for view counting and throttling.
+
+The browser stores pairing/account access tokens, device preferences and playback state locally. Refresh tokens use an HttpOnly cookie. Use account sign-out and Garmin disconnect/unlink controls to end access. A full bot restart clears in-memory account sessions; signing into the remote restores them. Local favorites remain separate from juice.v liked songs.
+
+Discord voice recognition is enabled by default for connected playback when its optional dependencies are available; use `[p]jv vc off` to disable it for a server. Buffered speech may go to Google or Groq when local transcription is unavailable. Recognized speech can appear in bot console logs, and learned queries/wake words can persist. Browser microphone recognition uses the browser's speech service. Spoken replies use Microsoft Edge TTS; music, artwork, account and search requests contact the relevant providers. The local Whisper model may download model files on its first run.
+
+Owner-configured API keys, media cookies, tunnel credentials and pairing secrets persist in cog data. Uninstalling the cog does not automatically erase that data, browser storage or operator-managed logs. Bot operators must handle any remaining data removal themselves. The MIT license covers this repository's software; third-party services and media have their own terms and rights.
+
+## Red Index submission
+
+This repository follows [Red's cog publishing format](https://docs.discord.red/en/stable/guide_publish_cogs.html): repository metadata in `info.json`, an installable `juicevault` package with its own metadata and asynchronous `setup`, plus this README and an MIT license. The intended index category is **unapproved**. Inclusion requires the Red-Index maintainers to accept a pull request; it is not a claim of approved Cog Creator status.
 
 ## Installation & Setup
 

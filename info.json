@@ -1,8 +1,8 @@
 {
-  "author": ["SKIZZOO"],
-  "short": "Red-DiscordBot cog for continuous JuiceVault playback.",
-  "description": "Fetches the JuiceVault Music archive and continuously plays it in a Discord voice channel, reloading the archive at the end.",
-  "install_msg": "Install FFmpeg on the Red host, then load the cog and use [p]jv start while you are in a voice channel.",
-  "end_user_data_statement": "This cog stores no personal user data.",
-  "tags": ["music", "audio", "juicevault", "24/7"]
+  "author": [
+    "SKIZZOO"
+  ],
+  "short": "JuiceVault music, Garmin commands, and a web remote for Red.",
+  "description": "Red-DiscordBot cogs for continuous JuiceVault music playback, queue and audio controls, a browser remote, and Garmin music commands. Includes optional Discord voice recognition and verified juice.v account linking for liked songs.",
+  "install_msg": "Thanks for adding JuiceVault. Install with [p]cog install juicevault juicevault, then [p]load juicevault. Run [p]jv start from a voice channel. FFmpeg is provided by imageio-ffmpeg. See the repository README for optional voice recognition, remote pairing, and data handling."
 }
