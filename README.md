@@ -170,7 +170,7 @@ Changes made through Garmin are saved on juice.v; website changes are read on th
 
 Discord-to-account links persist in Red Config. Account credentials stay in bot memory and survive cog reloads; after a full bot restart, refresh the signed-in Web Remote to restore the session. Signing out ends the account session used by Garmin.
 
-The Discord player includes **Favorite current song**. It saves privately for the person who clicks it, using their linked juice.v account or their local favorites. Clicking an already-saved song confirms it is saved; the shared button does not remove it. The text `jv favorite` command continues to toggle a favorite.
+The Discord player includes a **❤️** button to favorite the current song. It saves privately for the person who clicks it, using their linked juice.v account or their local favorites. Clicking an already-saved song confirms it is saved; the shared button does not remove it. The text `jv favorite` command continues to toggle a favorite.
 
 ### Garmin Voice AI Configuration
 ```text

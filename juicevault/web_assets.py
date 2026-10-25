@@ -5460,6 +5460,9 @@ HTML_INDEX = """<!DOCTYPE html>
     let delayDampFilter = null;
     let masterGainNode = null;
     let limiterNode = null;
+    let dryGainNode = null;
+    let effectGainNode = null;
+    let eqHeadroomNode = null;
     let analyserNode = null;
     let visDataArray = null;
     let pannerAnimFrame = null;
@@ -5523,6 +5526,15 @@ HTML_INDEX = """<!DOCTYPE html>
         const curVol = parseFloat(document.getElementById('liveVolumeSlider')?.value || 1);
         masterGainNode.gain.value = curVol;
 
+        dryGainNode = audioCtx.createGain();
+        dryGainNode.gain.value = 1;
+        effectGainNode = audioCtx.createGain();
+        effectGainNode.gain.value = 0;
+        eqHeadroomNode = audioCtx.createGain();
+        eqHeadroomNode.gain.value = 1;
+        // Volume belongs to one gain stage. Avoid an abrupt second media-element gain.
+        audio.volume = 1;
+
         // 6. Studio Dynamics Peak Limiter: prevents DAC digital clipping pops on bass peaks
         limiterNode = audioCtx.createDynamicsCompressor();
         limiterNode.threshold.value = -0.5; // -0.5 dBfs safety ceiling
@@ -5531,7 +5543,9 @@ HTML_INDEX = """<!DOCTYPE html>
         limiterNode.attack.value = 0.003;   // 3ms attack catches sharp transients
         limiterNode.release.value = 0.080;  // 80ms fast recovery
 
-        // Audio graph routing:
+        // Flat takes a direct path; EQ, feedback and limiting are isolated on the wet path.
+        audioSourceNode.connect(dryGainNode);
+        dryGainNode.connect(masterGainNode);
         let lastNode = audioSourceNode;
         lastNode.connect(bassFilterNode);
         lastNode = bassFilterNode;
@@ -5543,21 +5557,35 @@ HTML_INDEX = """<!DOCTYPE html>
           lastNode = stereoPannerNode;
         }
 
-        lastNode.connect(masterGainNode);
-        lastNode.connect(delayNode);
-        delayGainNode.connect(masterGainNode);
+        lastNode.connect(eqHeadroomNode);
+        eqHeadroomNode.connect(limiterNode);
+        eqHeadroomNode.connect(delayNode);
+        delayGainNode.connect(limiterNode);
+        limiterNode.connect(effectGainNode);
+        effectGainNode.connect(masterGainNode);
 
         analyserNode = audioCtx.createAnalyser();
         analyserNode.fftSize = 128;
         analyserNode.smoothingTimeConstant = 0.82;
         visDataArray = new Uint8Array(analyserNode.frequencyBinCount);
 
-        // Route through limiter before output destination to stop all clipping crackle
-        masterGainNode.connect(limiterNode);
-        limiterNode.connect(analyserNode);
+        // Analyse the final signal without processing the original Flat audio.
+        masterGainNode.connect(analyserNode);
         analyserNode.connect(audioCtx.destination);
       } catch (err) {
         console.warn('Web Audio API initialization failed:', err);
+      }
+    }
+
+    function smoothAudioParam(param, value, seconds = 0.035) {
+      if (!param) return;
+      if (audioCtx && audioCtx.state === 'running' && param.setTargetAtTime) {
+        const now = audioCtx.currentTime;
+        if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now);
+        else { param.cancelScheduledValues(now); param.setValueAtTime(param.value, now); }
+        param.setTargetAtTime(value, now, seconds);
+      } else {
+        param.value = value;
       }
     }
 
@@ -5565,58 +5593,47 @@ HTML_INDEX = """<!DOCTYPE html>
       const eff = String(effect || (currentState && currentState.effect) || 'none').toLowerCase().replace(/[-_]/g, ' ').trim();
       const audio = document.getElementById('liveAudio');
       if (!audio) return;
-
       initWebAudio();
-
-      // Preserve musical pitch so clock-sync micro-adjustments never warp song pitch or create chipmunk sounds
-      audio.preservesPitch = true;
-      if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
-      if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
-
       const isNight = eff.includes('night');
       const isSlow = eff.includes('slow');
       const nominalRate = isNight ? 1.22 : (isSlow ? 0.86 : 1.0);
-      // Leave the sync controller's small corrections intact between effect changes.
+      // Small clock corrections use resampling, avoiding Chromium's time-stretch noise.
+      // Existing deliberate speed effects retain their pitch-preservation behavior.
+      const preservePitch = isNight || isSlow;
+      if (audio.preservesPitch !== preservePitch) audio.preservesPitch = preservePitch;
+      if ('mozPreservesPitch' in audio && audio.mozPreservesPitch !== preservePitch) audio.mozPreservesPitch = preservePitch;
+      if ('webkitPreservesPitch' in audio && audio.webkitPreservesPitch !== preservePitch) audio.webkitPreservesPitch = preservePitch;
       if (audio.dataset.nominalRate !== String(nominalRate)) {
         audio.playbackRate = nominalRate;
         audio.dataset.nominalRate = String(nominalRate);
       }
-
-      if (pannerAnimFrame) {
-        cancelAnimationFrame(pannerAnimFrame);
-        pannerAnimFrame = null;
-      }
-      if (stereoPannerNode) {
-        stereoPannerNode.pan.value = 0;
-      }
-
-      if (bassFilterNode) bassFilterNode.gain.value = 0;
-      if (subFilterNode) subFilterNode.gain.value = 0;
-      if (delayGainNode) delayGainNode.gain.value = 0;
-
-      // Studio-calibrated clean boost values to prevent clipping
-      if (eff.includes('virtual') || eff.includes('sub')) {
-        if (bassFilterNode) bassFilterNode.gain.value = 8;
-        if (subFilterNode) subFilterNode.gain.value = 4;
-      } else if (eff.includes('8d')) {
-        if (bassFilterNode) bassFilterNode.gain.value = 3;
-        if (stereoPannerNode) {
-          const run8D = () => {
-            if (!liveStreamActive) return;
-            pannerAngle += 0.025;
-            stereoPannerNode.pan.value = Math.sin(pannerAngle) * 0.95;
-            pannerAnimFrame = requestAnimationFrame(run8D);
-          };
-          run8D();
-        }
-      } else if (eff.includes('echo') || eff.includes('reverb')) {
-        if (delayGainNode) delayGainNode.gain.value = 0.35;
-      } else if (eff.includes('wide') || eff.includes('stereo')) {
-        if (bassFilterNode) bassFilterNode.gain.value = 3;
-        if (delayGainNode) delayGainNode.gain.value = 0.15;
-      } else if (eff.includes('bass')) {
-        if (bassFilterNode) bassFilterNode.gain.value = 7;
-        if (subFilterNode) subFilterNode.gain.value = 3;
+      const signature = eff + ':' + Boolean(audioSourceNode);
+      if (audio.dataset.liveEQ === signature && !(eff.includes('8d') && liveStreamActive && !pannerAnimFrame)) return;
+      audio.dataset.liveEQ = signature;
+      if (pannerAnimFrame) { cancelAnimationFrame(pannerAnimFrame); pannerAnimFrame = null; }
+      smoothAudioParam(stereoPannerNode && stereoPannerNode.pan, 0);
+      let bass = 0, sub = 0, wet = 0;
+      if (eff.includes('virtual') || eff.includes('sub')) { bass = 8; sub = 4; }
+      else if (eff.includes('8d')) bass = 3;
+      else if (eff.includes('echo') || eff.includes('reverb')) wet = 0.35;
+      else if (eff.includes('wide') || eff.includes('stereo')) { bass = 3; wet = 0.15; }
+      else if (eff.includes('bass')) { bass = 7; sub = 3; }
+      const processed = Boolean(bass || sub || wet || eff.includes('8d'));
+      smoothAudioParam(bassFilterNode && bassFilterNode.gain, bass);
+      smoothAudioParam(subFilterNode && subFilterNode.gain, sub);
+      smoothAudioParam(delayGainNode && delayGainNode.gain, wet);
+      // Reserve headroom for the combined boosts and delayed signal before summing.
+      smoothAudioParam(eqHeadroomNode && eqHeadroomNode.gain, Math.pow(10, -(bass + sub) / 20) / (1 + wet / 0.68));
+      smoothAudioParam(dryGainNode && dryGainNode.gain, processed ? 0 : 1);
+      smoothAudioParam(effectGainNode && effectGainNode.gain, processed ? 1 : 0);
+      if (eff.includes('8d') && stereoPannerNode && liveStreamActive) {
+        const run8D = () => {
+          if (!liveStreamActive) return;
+          const phase = audioCtx ? audioCtx.currentTime * 1.5 : performance.now() * 0.0015;
+          smoothAudioParam(stereoPannerNode.pan, Math.sin(phase) * 0.95, 0.04);
+          pannerAnimFrame = requestAnimationFrame(run8D);
+        };
+        run8D();
       }
     }
 
@@ -5768,7 +5785,7 @@ HTML_INDEX = """<!DOCTYPE html>
     function applyVolumeGain(val) {
       const v = Math.max(0, Math.min(1, parseFloat(val)));
       const audio = document.getElementById('liveAudio');
-      if (audio) audio.volume = v;
+      if (audio) audio.volume = masterGainNode ? 1 : v;
       if (masterGainNode) {
         if (audioCtx && audioCtx.state === 'running') {
           try {
@@ -5929,9 +5946,12 @@ HTML_INDEX = """<!DOCTYPE html>
         const streamUrl = `/api/stream?token=${encodeURIComponent(token)}&guild_id=${encodeURIComponent(gid)}&t=${encodeURIComponent(trackKey)}&p=${encodeURIComponent(currentState.playback_id || '')}&_cb=${Date.now()}`;
         
         audio.crossOrigin = 'anonymous';
-        audio.preservesPitch = true;
-        if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
-        if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
+        const preservePitch = eff.includes('night') || eff.includes('slow');
+        audio.preservesPitch = preservePitch;
+        if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = preservePitch;
+        if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = preservePitch;
+        delete audio.dataset.syncCorrecting;
+        audio.playbackRate = speed;
         audio.src = streamUrl;
         audio.load();
 
@@ -6095,9 +6115,9 @@ HTML_INDEX = """<!DOCTYPE html>
             badge.className = 'lt-sync-badge live';
           }
           aligningStuckStartTime = null;
-          // In sync: lock strictly onto nominal playback speed. Zero warping!
-          if (Math.abs(audio.playbackRate - speed) > 0.002) {
-            audio.playbackRate = speed;
+          if (absDriftMs <= 45 || !audio.dataset.syncCorrecting || document.hidden) {
+            delete audio.dataset.syncCorrecting;
+            if (Math.abs(audio.playbackRate - speed) > 0.0005) audio.playbackRate = speed;
           }
         } else if (absDriftMs <= 1200) {
           if (statusText) statusText.innerText = (driftMs < 0 ? `Behind ${Math.abs(driftMs)}ms` : `Ahead +${driftMs}ms`);
@@ -6110,14 +6130,17 @@ HTML_INDEX = """<!DOCTYPE html>
 
           // Background tab / alt-tab protection: never steer rate while hidden to prevent pitch warps
           if (document.hidden) {
-            if (Math.abs(audio.playbackRate - speed) > 0.002) {
+            delete audio.dataset.syncCorrecting;
+            if (Math.abs(audio.playbackRate - speed) > 0.0005) {
               audio.playbackRate = speed;
             }
           } else {
             // Apply a small rate correction without repeatedly seeking.
             if (nowMs - lastRateSteerTime > 400) {
-              const targetRate = (drift < 0) ? (speed * 1.015) : (speed * 0.985);
-              if (Math.abs(audio.playbackRate - targetRate) > 0.002) {
+              audio.dataset.syncCorrecting = 'true';
+              const correction = Math.max(-0.005, Math.min(0.005, -drift * 0.01));
+              const targetRate = speed * (1 + correction);
+              if (Math.abs(audio.playbackRate - targetRate) > 0.0005) {
                 audio.playbackRate = targetRate;
                 lastRateSteerTime = nowMs;
               }

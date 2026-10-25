@@ -341,9 +341,10 @@ def patch_eq_controls():
         has_queue = bool(cog and cog.queues.get(guild_id))
         repeating = panel.repeat_enabled.get(guild_id, False)
 
-        def add(label, style, callback, key, row, disabled=False):
+        def add(label, style, callback, key, row, disabled=False, emoji=None):
             button = discord.ui.Button(
                 label=label,
+                emoji=emoji,
                 style=style,
                 custom_id=f"juicevault:{key}:{guild_id}",
                 row=row,
@@ -377,7 +378,7 @@ def patch_eq_controls():
         add("⏮ Previous Song", discord.ButtonStyle.secondary, self._previous, "previous", 2, disabled=not has_history)
         add("Next Song ⏭", discord.ButtonStyle.primary, self._next, "next", 2, disabled=not playing)
 
-        add("Favorite current song", discord.ButtonStyle.secondary, self._favorite, "favorite", 2, disabled=not has_track)
+        add(None, discord.ButtonStyle.secondary, self._favorite, "favorite", 2, disabled=not has_track, emoji="❤️")
 
         # Row 3: Repeat / Shuffle.
         add(

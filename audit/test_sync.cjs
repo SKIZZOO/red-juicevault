@@ -29,12 +29,13 @@ assert.equal(clock.sample(1700000001, 2000, 2500), false);
 console.log('PASS: monotonic clock, latency estimate, pause, effect speed, bounds and jitter filtering');
 
 // EQ must not undo the sync controller's rate correction on every tick.
-const eqStart = source.indexOf('    function applyLiveEQ(');
+const eqStart = source.indexOf('    function smoothAudioParam(');
 const eqEnd = source.indexOf('    function armBackgroundMediaSession()', eqStart);
 const audio = {dataset: {}, playbackRate: 1};
 Object.assign(context, {currentState: {effect: 'none'}, document: {getElementById: () => audio},
   initWebAudio: () => {}, pannerAnimFrame: null, stereoPannerNode: null,
-  bassFilterNode: null, subFilterNode: null, delayGainNode: null});
+  bassFilterNode: null, subFilterNode: null, delayGainNode: null,
+  audioCtx: null, audioSourceNode:null, dryGainNode:null, effectGainNode:null, eqHeadroomNode:null});
 vm.runInContext(source.slice(eqStart, eqEnd), context);
 vm.runInContext("applyLiveEQ('none')", context);
 audio.playbackRate = 1.015;
@@ -65,7 +66,7 @@ vm.runInContext('syncLiveAudio()',context);
 assert.equal(audio.playbackRate,1);
 audio.currentTime=29.5;
 vm.runInContext('syncLiveAudio()',context);
-assert.equal(audio.playbackRate,1.015);
+assert.ok(audio.playbackRate>1 && audio.playbackRate<=1.005,'drift correction is bounded to 0.5%');
 context.document.hidden=true;
 vm.runInContext('syncLiveAudio()',context);
 assert.equal(audio.playbackRate,1);

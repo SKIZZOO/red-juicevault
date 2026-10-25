@@ -101,7 +101,8 @@ class FavoriteButtonTests(unittest.IsolatedAsyncioTestCase):
             initialize(view,panel,1)
             button=next(b for b in view.children if b.custom_id=='juicevault:favorite:1')
             self.assertEqual(button.disabled,not has_track)
-            self.assertEqual(button.label,'Favorite current song')
+            self.assertIsNone(button.label)
+            self.assertEqual(button.emoji,'❤️')
             self.assertEqual(len({b.custom_id for b in view.children}),len(view.children))
             for row in range(5): self.assertLessEqual(sum(b.row==row for b in view.children),5)
 
