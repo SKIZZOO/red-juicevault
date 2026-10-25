@@ -239,6 +239,71 @@ class SafetyTests(unittest.IsolatedAsyncioTestCase):
             request.query['t'] = 'old'
             self.assertEqual((await method(obj, request)).status, 503)
 
+    async def test_state_snapshot_reads_track_after_async_config(self):
+        voice = NS(is_playing=lambda: True, is_paused=lambda: False, channel=NS(name='Voice'))
+        guild = NS(id=1, name='Guild', voice_client=voice)
+        player = NS(tasks={1: NS(done=lambda: False)}, current={1: {'id': 'old', 'length': '2:00'}},
+                    effects={}, queues={}, manual_queues={}, _categories_cache={'all': 'All'},
+                    _parse_duration=lambda value: 120, get_position=lambda gid: 4.5,
+                    playback_ids={1: 'new-session'}, playback_ready={1: True})
+        async def category():
+            await asyncio.sleep(0)
+            player.current[1] = {'id': 'new', 'length': '2:00'}
+            return 'all'
+        player.config = NS(guild=lambda g: NS(category=category))
+        obj = NS(_get_main_cog=lambda: player, _get_ui_cog=lambda: None,
+                 get_telemetry_stats=lambda **kw: {})
+        method = remote('_get_player_state', category_label=lambda x: x, EQ_OPTIONS=[],
+                        time=NS(time=lambda: 10), asyncio=asyncio)
+        state = await method(obj, guild)
+        self.assertEqual(state['track']['id'], 'new')
+        self.assertEqual(state['track']['position_seconds'], 4.5)
+        self.assertEqual(state['playback_id'], 'new-session')
+        player.skip_events = {1: asyncio.Event()}
+        player.skip_events[1].set()
+        state = await method(obj, guild)
+        self.assertEqual(state['track']['duration_seconds'], 120)
+        self.assertEqual(state['track']['position_seconds'], 0)
+        self.assertFalse(state['is_playing'])
+        self.assertTrue(state['is_buffering'])
+        self.assertFalse(state['stream_ready'])
+
+    def test_late_discord_callback_cannot_finish_next_track(self):
+        tree = ast.parse((ROOT / 'juicevault/juicevault.py').read_text(encoding='utf-8'))
+        callback = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == 'after')
+        wrapper = ast.parse('def create_callback():\n    finished = old_event\n    playback_error = old_error\n    pass\n    saved = after\n    finished = new_event\n    playback_error = new_error\n    return saved\n').body[0]
+        wrapper.body[2] = callback
+        old_event, new_event = asyncio.Event(), asyncio.Event()
+        old_error, new_error = {'value': None}, {'value': None}
+        scope = {'old_event': old_event, 'new_event': new_event, 'old_error': old_error, 'new_error': new_error,
+                 'self': NS(bot=NS(loop=NS(call_soon_threadsafe=lambda f: f())), _track_text=lambda track: 'old'),
+                 'track': {}}
+        exec(compile(ast.fix_missing_locations(ast.Module(body=[wrapper], type_ignores=[])), 'callback', 'exec'), scope)
+        error = RuntimeError('late completion')
+        scope['create_callback']()(error)
+        self.assertTrue(old_event.is_set())
+        self.assertFalse(new_event.is_set())
+        self.assertIs(old_error['value'], error)
+        self.assertIsNone(new_error['value'])
+
+    async def test_stream_rejects_old_session_of_same_song(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'audio.mp3'
+            path.write_bytes(b'a' * 2048)
+            player = NS(current={1: {'id': 'same'}}, current_files={1: str(path)},
+                        current_file_keys={1: 'same'}, current_file_sessions={1: 'new'},
+                        playback_ids={1: 'new'}, playback_ready={1: True})
+            obj = NS(_authenticate=lambda req: result(True), _resolve_guild=lambda req: NS(id=1),
+                     _get_main_cog=lambda: player)
+            web = NS(Response=lambda **kw: NS(**kw), FileResponse=lambda path, **kw: NS(status=200, **kw))
+            method = remote('_api_stream', os=os, web=web, asyncio=NS(sleep=lambda seconds: result(None)))
+            request = NS(query={'t': 'same', 'p': 'old'}, headers={})
+            self.assertEqual((await method(obj, request)).status, 503)
+            request.query['p'] = 'new'
+            self.assertEqual((await method(obj, request)).status, 200)
+            player.playback_ready[1] = False
+            self.assertEqual((await method(obj, request)).status, 503)
+
     def test_external_downloader_budget_and_extractor_restriction(self):
         for oversized in (False, True):
             with tempfile.TemporaryDirectory() as directory:

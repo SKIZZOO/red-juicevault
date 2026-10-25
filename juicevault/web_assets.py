@@ -5291,7 +5291,7 @@ HTML_INDEX = """<!DOCTYPE html>
           const base = Number.isFinite(track.position_seconds) ? track.position_seconds : 0;
           const speed = Number.isFinite(track.effect_speed) && track.effect_speed > 0 ? track.effect_speed : 1;
           let age = 0;
-          if (state.is_playing && !state.is_paused) {
+          if (state.is_playing && !state.is_paused && !state.is_buffering && state.stream_ready !== false) {
             if (sample && Number.isFinite(state.server_timestamp)) {
               const serverNow = sample.serverTime + (now - sample.midpoint) / 1000;
               age = Math.max(0, serverNow - state.server_timestamp);
@@ -5309,6 +5309,11 @@ HTML_INDEX = """<!DOCTYPE html>
     function getTrackKey(t) {
       if (!t) return '';
       return String(t.id || t.title || 'track');
+    }
+
+    function getPlaybackIdentity(state) {
+      if (!state) return '';
+      return `${state.guild && state.guild.id}:${state.playback_id || getTrackKey(state.track)}`;
     }
 
     function escapeHtml(str) {
@@ -5559,13 +5564,12 @@ HTML_INDEX = """<!DOCTYPE html>
         applyLiveEQ(effectName);
       } else if (name === 'skip') {
         showToast('Skipping track…');
-        skipPendingTrackId = currentTrackKey;
+        skipPendingTrackId = getPlaybackIdentity(currentState);
         skipPendingUntil = Date.now() + 2500;
         currentElapsed = 0;
         updateScrubberUI();
         if (liveStreamActive) {
-          currentLiveTrackId = null;
-          isAudioLoading = true;
+          resetLiveAudio();
           aligningStuckStartTime = null;
           const a = document.getElementById('liveAudio');
           if (a) {
@@ -5592,13 +5596,12 @@ HTML_INDEX = """<!DOCTYPE html>
         }
       } else if (name === 'previous') {
         showToast('Playing previous track…');
-        skipPendingTrackId = currentTrackKey;
+        skipPendingTrackId = getPlaybackIdentity(currentState);
         skipPendingUntil = Date.now() + 2500;
         currentElapsed = 0;
         updateScrubberUI();
         if (liveStreamActive) {
-          currentLiveTrackId = null;
-          isAudioLoading = true;
+          resetLiveAudio();
           aligningStuckStartTime = null;
           const a = document.getElementById('liveAudio');
           if (a) {
@@ -6040,6 +6043,38 @@ HTML_INDEX = """<!DOCTYPE html>
     }
 
     let liveAudioGeneration = 0;
+    let lastLiveProgressPosition = null;
+    let lastLiveProgressAt = 0;
+
+    function setLiveBuffering(message = 'Waiting for audio') {
+      const badge = document.getElementById('liveSyncBadge');
+      const statusText = document.getElementById('ltStatusText');
+      const indicator = document.getElementById('ltStatusInd');
+      const drift = document.getElementById('syncDriftLabel');
+      if (badge) { badge.innerText = 'BUFFERING'; badge.className = 'lt-sync-badge connecting'; }
+      if (statusText) statusText.innerText = message;
+      if (indicator) indicator.className = 'lt-status-indicator buffering';
+      if (drift) drift.innerText = 'Waiting';
+      if (!aligningStuckStartTime) aligningStuckStartTime = Date.now();
+    }
+
+    function resetLiveAudio() {
+      ++liveAudioGeneration;
+      currentLiveTrackId = null;
+      isAudioLoading = false;
+      lastLiveProgressPosition = null;
+      lastLiveProgressAt = Date.now();
+      if (audioRetryTimer) { clearTimeout(audioRetryTimer); audioRetryTimer = null; }
+      if (waitingDebounceTimer) { clearTimeout(waitingDebounceTimer); waitingDebounceTimer = null; }
+      const audio = document.getElementById('liveAudio');
+      if (audio) {
+        audio.onloadedmetadata = audio.oncanplay = audio.onplaying = audio.onerror = null;
+        audio.onwaiting = audio.onseeked = audio.onseeking = null;
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      }
+    }
 
     function syncLiveAudio(force = false) {
       if (!liveStreamActive || !currentState) return;
@@ -6063,15 +6098,24 @@ HTML_INDEX = """<!DOCTYPE html>
       const speed = (t && t.effect_speed) || (eff.includes('night') ? 1.22 : (eff.includes('slow') ? 0.86 : 1.0));
       const trackKey = getTrackKey(t);
 
-      // Transition guard: do not re-request stream if currently waiting for skipped track to transition
-      if (skipPendingUntil && Date.now() < skipPendingUntil && trackKey === skipPendingTrackId) {
+      if (currentState.is_buffering || currentState.stream_ready === false) {
+        if (currentLiveTrackId !== null) resetLiveAudio();
+        audio.pause();
+        setLiveBuffering('Changing tracks');
         return;
       }
 
-      const streamIdentity = `${currentState.guild && currentState.guild.id}:${trackKey}`;
+      // Transition guard: do not re-request stream if currently waiting for skipped track to transition
+      if (skipPendingUntil && Date.now() < skipPendingUntil && getPlaybackIdentity(currentState) === skipPendingTrackId) {
+        return;
+      }
+
+      const streamIdentity = getPlaybackIdentity(currentState);
       if (force || currentLiveTrackId !== streamIdentity) {
         const generation = ++liveAudioGeneration;
         currentLiveTrackId = streamIdentity;
+        lastLiveProgressPosition = null;
+        lastLiveProgressAt = Date.now();
         isAudioLoading = true;
         if (waitingDebounceTimer) {
           clearTimeout(waitingDebounceTimer);
@@ -6083,7 +6127,7 @@ HTML_INDEX = """<!DOCTYPE html>
         }
 
         const gid = (currentState && currentState.guild && currentState.guild.id) ? currentState.guild.id : '';
-        const streamUrl = `/api/stream?token=${encodeURIComponent(token)}&guild_id=${encodeURIComponent(gid)}&t=${encodeURIComponent(trackKey)}&_cb=${Date.now()}`;
+        const streamUrl = `/api/stream?token=${encodeURIComponent(token)}&guild_id=${encodeURIComponent(gid)}&t=${encodeURIComponent(trackKey)}&p=${encodeURIComponent(currentState.playback_id || '')}&_cb=${Date.now()}`;
         
         audio.crossOrigin = 'anonymous';
         audio.preservesPitch = true;
@@ -6121,6 +6165,7 @@ HTML_INDEX = """<!DOCTYPE html>
         };
 
         audio.onplaying = () => {
+          if (generation !== liveAudioGeneration) return;
           if (waitingDebounceTimer) {
             clearTimeout(waitingDebounceTimer);
             waitingDebounceTimer = null;
@@ -6132,7 +6177,7 @@ HTML_INDEX = """<!DOCTYPE html>
 
         let readyHandled = false;
         const onReady = () => {
-          if (generation !== liveAudioGeneration || !liveStreamActive || readyHandled) return;
+          if (generation !== liveAudioGeneration || !liveStreamActive || currentLiveTrackId !== getPlaybackIdentity(currentState) || readyHandled) return;
           readyHandled = true;
           if (waitingDebounceTimer) {
             clearTimeout(waitingDebounceTimer);
@@ -6215,7 +6260,17 @@ HTML_INDEX = """<!DOCTYPE html>
         return;
       }
 
-      // High-precision 1:1 Phase-Locked Loop (PLL) clock sync with Discord
+      // A stopped or stalled media element cannot truthfully report that it is in sync.
+      if (lastLiveProgressPosition === null || Math.abs(audio.currentTime - lastLiveProgressPosition) > 0.001) {
+        lastLiveProgressPosition = audio.currentTime;
+        lastLiveProgressAt = Date.now();
+      }
+      if (audio.readyState < 3 || audio.seeking || audio.ended || Date.now() - lastLiveProgressAt > 1500) {
+        setLiveBuffering(audio.ended ? 'Waiting for the next track' : 'Buffering audio');
+        return;
+      }
+
+      // Align browser audio to the bot's current playback session.
       if (!audio.paused && audio.duration > 0 && audio.readyState >= 2) {
         const nowMs = performance.now();
         const liveDiscordPos = playbackClock.position(currentState, nowMs);
@@ -6392,7 +6447,7 @@ HTML_INDEX = """<!DOCTYPE html>
       playbackClock.stamp(state, performance.now());
       currentState = state;
       const roomStatus = document.getElementById('roomStatus');
-      if (roomStatus) roomStatus.textContent = state.is_playing ? 'Session live' : (state.is_paused ? 'Session paused' : 'Player ready');
+      if (roomStatus) roomStatus.textContent = state.is_buffering ? 'Changing tracks' : (state.is_playing ? 'Session live' : (state.is_paused ? 'Session paused' : 'Player ready'));
       lastStateReceivedTime = Date.now();
       try {
         localStorage.setItem('jv_state_cache', JSON.stringify(state));
@@ -6455,7 +6510,7 @@ HTML_INDEX = """<!DOCTYPE html>
         const speed = (t && t.effect_speed) || 1.0;
 
         const isSkipPending = skipPendingUntil && Date.now() < skipPendingUntil;
-        if (isSkipPending && trackKey === skipPendingTrackId && serverPos > 2.0) {
+        if (isSkipPending && getPlaybackIdentity(state) === skipPendingTrackId) {
           // Skip was requested, Discord hasn't switched to new track yet. Keep elapsed at 0.
           currentElapsed = 0;
         } else {
@@ -6692,29 +6747,36 @@ HTML_INDEX = """<!DOCTYPE html>
           } catch (_) {}
         }
 
+        const sentAt = performance.now();
         const res = await fetch(`/api/playback/resync?guild_id=${encodeURIComponent(currentGuildId || '')}&_t=${Date.now()}&${apiQuery()}`, {
           headers: apiHeaders()
         });
         if (res.ok) {
           const data = await res.json();
           if (data && data.state) {
+            playbackClock.sample(data.state.server_timestamp, sentAt, performance.now());
+            skipPendingUntil = 0;
+            skipPendingTrackId = null;
             applyState(data.state);
+            if (liveStreamActive) {
+              resetLiveAudio();
+              syncLiveAudio(true);
+            }
             if (data.guild_id) {
               currentGuildId = String(data.guild_id);
               localStorage.setItem('jv_guild_id', currentGuildId);
             }
-          }
+          } else { throw new Error('Missing player state'); }
         } else {
-          await fetchStatus();
+          throw new Error(`Resync failed: ${res.status}`);
         }
 
         if (typeof loadQueue === 'function') loadQueue();
         if (typeof fetchFavorites === 'function') fetchFavorites();
-        showToast('Resynced live state with bot!');
+        showToast(currentState && currentState.is_buffering ? 'Waiting for the next track' : 'Live audio reconnected');
       } catch (err) {
         console.warn('Manual resync error:', err);
-        try { await fetchStatus(); } catch (_) {}
-        showToast('Resynced with bot');
+        showToast('Resync failed; check the connection');
       } finally {
         setTimeout(() => {
           if (icon) icon.classList.remove('resync-spinning');
@@ -8307,46 +8369,27 @@ HTML_INDEX = """<!DOCTYPE html>
     let lastAligningRecoveryTime = 0;
 
     function forceStreamRefresh(fromWatchdog = false) {
-      console.warn(`[JuiceVault] Forcing stream refresh (triggered by ${fromWatchdog ? '5s aligning watchdog' : 'user click'})...`);
-
-      // 1. Save auto-resume flag so Listen Together reconnects immediately on page reload
-      try {
-        sessionStorage.setItem('jv_auto_resume_stream', 'true');
-      } catch (e) {}
-
-      // 2. Prevent infinite reload loops if server or Discord VC has persistent issue
-      const lastReload = parseInt(sessionStorage.getItem('jv_last_align_reload') || '0', 10);
-      const now = Date.now();
-
-      if (now - lastReload > 10000) {
-        try { sessionStorage.setItem('jv_last_align_reload', String(now)); } catch (e) {}
-        showToast(fromWatchdog ? 'Stuck in aligning for 5s — refreshing...' : 'Refreshing stream & web page...');
-        setTimeout(() => {
-          window.location.reload();
-        }, 180);
-      } else {
-        // Reloaded very recently: perform aggressive in-place audio pipeline reset
-        showToast('Resyncing live audio pipeline...');
-        aligningStuckStartTime = null;
-        const audio = document.getElementById('liveAudio');
-        if (audio) {
-          audio.pause();
-          audio.removeAttribute('src');
-          audio.load();
-        }
-        currentLiveTrackId = null;
-        isAudioLoading = false;
-        fetchStatus().then(() => {
-          setTimeout(() => {
-            if (liveStreamActive) syncLiveAudio(true);
-          }, 350);
-        });
-      }
+      if (!liveStreamActive) return;
+      showToast(fromWatchdog ? 'Reconnecting audio' : 'Refreshing audio');
+      aligningStuckStartTime = null;
+      resetLiveAudio();
+      setLiveBuffering('Reconnecting audio');
+      fetchStatus().then(() => {
+        if (liveStreamActive) syncLiveAudio(true);
+      });
     }
 
     function checkAligningWatchdog() {
       if (!liveStreamActive) {
         aligningStuckStartTime = null;
+        return;
+      }
+
+      if (currentState && (currentState.is_buffering || currentState.stream_ready === false)) {
+        if (Date.now() - lastAligningRecoveryTime > 2500) {
+          lastAligningRecoveryTime = Date.now();
+          fetchStatus();
+        }
         return;
       }
 
@@ -8358,7 +8401,8 @@ HTML_INDEX = """<!DOCTYPE html>
 
       // If audio is actively playing, clear watchdog immediately
       const audio = document.getElementById('liveAudio');
-      if (audio && !audio.paused && audio.currentTime > 0) {
+      if (audio && !audio.paused && audio.readyState >= 3 && !audio.seeking && !audio.ended
+          && Date.now() - lastLiveProgressAt < 1500 && audio.currentTime > 0) {
         aligningStuckStartTime = null;
         return;
       }

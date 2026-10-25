@@ -1146,6 +1146,8 @@ class JuiceVaultWebRemote:
         if not main or not guild:
             return {"is_running": False, "is_playing": False, "is_paused": False}
 
+        # Complete asynchronous configuration reads before taking one playback snapshot.
+        category = await main.config.guild(guild).category()
         gid = guild.id
         is_running = bool(gid in main.tasks and not main.tasks[gid].done())
         voice = guild.voice_client
@@ -1155,7 +1157,6 @@ class JuiceVaultWebRemote:
         if is_seeking and is_running and not is_paused:
             is_playing = True
         track = main.current.get(gid)
-        category = await main.config.guild(guild).category()
 
         # Parse duration & elapsed position
         duration_sec = 0.0
@@ -1164,6 +1165,13 @@ class JuiceVaultWebRemote:
         effect_speed = 1.22 if "night" in eff else (0.86 if "slow" in eff else 1.0)
         sampled_at = time.time()
         is_skipping = bool(gid in getattr(main, "skip_events", {}) and main.skip_events[gid].is_set())
+        playback_id = getattr(main, "playback_ids", {}).get(gid, "")
+        ready = getattr(main, "playback_ready", {}).get(gid, is_playing or is_paused)
+        is_buffering = bool(is_running and (is_skipping or is_seeking or (track and not ready)))
+        if is_buffering:
+            is_playing = False
+        if track:
+            duration_sec = main._parse_duration(track.get("length")) or 0.0
         if is_skipping:
             position_sec = 0.0
         elif track:
@@ -1214,6 +1222,9 @@ class JuiceVaultWebRemote:
             "is_running": is_running,
             "is_playing": is_playing,
             "is_paused": is_paused,
+            "is_buffering": is_buffering,
+            "stream_ready": bool(ready and not is_buffering),
+            "playback_id": playback_id,
             "server_timestamp": sampled_at,
             "track": track_dict,
             "category": category,
@@ -2438,6 +2449,7 @@ class JuiceVaultWebRemote:
         gid = guild.id
         current_file = None
         requested_t = str(request.query.get("t", "")).strip()
+        requested_playback = str(request.query.get("p", "")).strip()
 
         # Check immediately and wait for the audio file to become ready
         cur_initial = getattr(main, "current", {}).get(gid)
@@ -2449,6 +2461,11 @@ class JuiceVaultWebRemote:
             cur_key = ""
             if cur:
                 cur_key = str(cur.get("id") or cur.get("title") or "").strip()
+            playback_id = getattr(main, "playback_ids", {}).get(gid, "")
+            ready = getattr(main, "playback_ready", {}).get(gid, True)
+            if not ready or (requested_playback and requested_playback != playback_id):
+                await asyncio.sleep(0.2)
+                continue
 
             # If client requested a specific track and track is currently transitioning, wait
             if requested_t and cur_key and requested_t != cur_key:
@@ -2457,7 +2474,8 @@ class JuiceVaultWebRemote:
 
             cf = getattr(main, "current_files", {}).get(gid)
             file_key = getattr(main, "current_file_keys", {}).get(gid)
-            if cf and file_key == cur_key and os.path.isfile(cf) and os.path.getsize(cf) > 1024:
+            file_session = getattr(main, "current_file_sessions", {}).get(gid, "")
+            if cf and file_key == cur_key and file_session == playback_id and os.path.isfile(cf) and os.path.getsize(cf) > 1024:
                 current_file = cf
                 break
             if cur and cur.get("_cached_file") and os.path.isfile(cur["_cached_file"]) and os.path.getsize(cur["_cached_file"]) > 1024:

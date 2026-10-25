@@ -55,7 +55,9 @@ Object.assign(context, {
   playbackClock: {position: () => 30}, performance: {now: () => 10000},
   Date: {now: () => 10000}, lastAudioSeekTime: 0, lastRateSteerTime: 0,
   aligningStuckStartTime: null, durationSeconds: 200, currentElapsed: 30,
+  lastLiveProgressPosition: null, lastLiveProgressAt: 10000,
 });
+vm.runInContext(source.match(/function getPlaybackIdentity\(state\) \{[\s\S]*?\n    \}/)[0],context);
 Object.assign(audio,{currentTime:30.05,paused:false,duration:200,readyState:4,seeking:false});
 context.document = {hidden:false,getElementById: id => id === 'liveAudio' ? audio : (ui[id] ||= {})};
 vm.runInContext(source.slice(syncStart,syncEnd),context);

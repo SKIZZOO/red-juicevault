@@ -3,6 +3,7 @@ import json
 import os
 import random
 import re
+import secrets
 import shutil
 import tempfile
 from .network_safety import public_session, validate_media_url, MAX_MEDIA_BYTES, MEDIA_TIMEOUT_SECONDS
@@ -91,6 +92,9 @@ class JuiceVault(commands.Cog):
         self.current = {}
         self.current_files = {}
         self.current_file_keys = {}
+        self.current_file_sessions = {}
+        self.playback_ids = {}
+        self.playback_ready = {}
         self._last_played_files = {}
         self._last_played_tracks = {}
         self._last_positions = {}
@@ -1100,6 +1104,9 @@ class JuiceVault(commands.Cog):
                 ):
                     self.history_pos[gid] = None
                 self.current[gid] = track
+                self.playback_ids[gid] = secrets.token_hex(12)
+                self.playback_ready[gid] = False
+                voice._jv_started_at = None
                 if hasattr(self, "web_remote") and self.web_remote:
                     asyncio.create_task(self.web_remote.broadcast_state(gid))
                 if track.get("_resume_position") is not None:
@@ -1126,9 +1133,10 @@ class JuiceVault(commands.Cog):
                     local_path = await self._download_track(track)
                     self.current_files[gid] = local_path
                     self.current_file_keys[gid] = str(track.get("id") or track.get("title") or "")
+                    self.current_file_sessions[gid] = self.playback_ids[gid]
                     log_file = tempfile.NamedTemporaryFile(mode="w+b", suffix=".juicevault-ffmpeg.log", delete=False)
 
-                    def after(error):
+                    def after(error, finished=finished, playback_error=playback_error, track=track):
                         if error:
                             playback_error["value"] = error
                             print(f"[JuiceVault] playback worker error: {type(error).__name__}: {error}")
@@ -1159,6 +1167,7 @@ class JuiceVault(commands.Cog):
                     voice.play(play_source, after=after)
                     voice._jv_started_at = time.monotonic()
                     self.play_positions[gid] = start_offset
+                    self.playback_ready[gid] = True
                     if self.pause_after_seek.pop(gid, False) and voice.is_playing():
                         voice.pause()
 
@@ -1226,6 +1235,7 @@ class JuiceVault(commands.Cog):
                 for p in pending:
                     p.cancel()
                 explicit_skip = skip.is_set() or (skip_task in done)
+                self.playback_ready[gid] = False
                 explicit_seek = seek.is_set() or (seek_task in done)
                 completed = bool(not explicit_skip and not explicit_seek and not stop.is_set() and (finish_task in done))
                 track_dur = self._parse_duration(track.get("length"))
@@ -1338,6 +1348,7 @@ class JuiceVault(commands.Cog):
             if cur and not cur.get("_is_vip") and not cur.get("_is_soundboard"):
                 self._save_last_track_state(gid, cur, pos)
             if self.tasks.get(gid) is task:
+                self.playback_ready[gid] = False
                 await self._disconnect(guild)
                 self.current.pop(gid, None)
                 if hasattr(self, "web_remote") and self.web_remote:
@@ -1398,6 +1409,7 @@ class JuiceVault(commands.Cog):
         if not task or task.done() or not event or not voice or event.is_set():
             return False
         self.skip_counts[guild_id] = max(1, min(int(count), 100))
+        self.playback_ready[guild_id] = False
         self.play_positions[guild_id] = 0.0
         if voice:
             voice._jv_started_at = None
@@ -1430,6 +1442,7 @@ class JuiceVault(commands.Cog):
         self.pause_after_seek[guild_id] = bool(voice.is_paused())
         self.seek_targets[guild_id] = target
         self.play_positions[guild_id] = target
+        self.playback_ready[guild_id] = False
         event.set()
         voice.stop()
         return target

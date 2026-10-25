@@ -189,6 +189,8 @@ use a 128 MiB limit, and direct audio downloads have a three-minute deadline.
 The refreshed remote supports desktop, tablet and phone layouts. Listen Together uses
 round-trip clock calibration and gradual drift correction, including correct pause and
 speed-effect timing. Live Discord/device latency still needs verification on your setup.
+Skip transitions wait for the new playback session to become ready. Resync reconnects
+the browser audio as well as refreshing state; see [the transition fix notes](audit/SKIP_SYNC_FIX.md).
 See [the refresh and security notes](audit/REMOTE_REFRESH.md) for validation and the
 remaining aiohttp runtime advisories; this cog does not override Red's pinned packages.
 
