@@ -8,6 +8,7 @@ warnings.filterwarnings("ignore", message=r".*aifc.*", category=DeprecationWarni
 
 _submodules = [
     "network_safety",
+    "account_client",
     "web_assets",
     "soundboard",
     "juicevault",

@@ -29,6 +29,9 @@ from redbot.core.data_manager import cog_data_path
 
 from .network_safety import public_session, validate_media_url, validate_external_url
 
+from .account_client import (AccountError, account_headers, account_request, account_user,
+                             account_login, account_refresh, account_likes, account_playlist, verified_tokens)
+
 from .web_assets import (
     HTML_INDEX,
     MANIFEST_JSON,
@@ -363,6 +366,8 @@ class JuiceVaultWebRemote:
             app.router.add_post("/api/user/favorite", self._api_user_favorite)
             app.router.add_post("/api/user/auth", self._api_user_auth)
             app.router.add_get("/api/user/playlists", self._api_user_playlists)
+            app.router.add_get("/api/user/playlist", self._api_user_playlist)
+            app.router.add_post("/api/user/logout", self._api_user_logout)
             app.router.add_get("/api/shortcuts", self._api_shortcuts)
             app.router.add_get("/api/stream", self._api_stream)
             app.router.add_get("/api/channels", self._api_channels)
@@ -1019,6 +1024,8 @@ class JuiceVaultWebRemote:
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         response.headers["Server"] = "JuiceVault-Edge"
+        if request.path.startswith("/api/user/"):
+            response.headers["Cache-Control"] = "private, no-store"
         return response
 
     async def revoke_clients(self):
@@ -1034,7 +1041,7 @@ class JuiceVaultWebRemote:
             async with public_session() as session:
                 async with session.get(
                     "https://api.juicevault.xyz/user/auth/me",
-                    headers={"Authorization": f"Bearer {account_token}"},
+                    headers=account_headers(account_token),
                     timeout=aiohttp.ClientTimeout(total=10), allow_redirects=False,
                 ) as response:
                     if response.status != 200:
@@ -2270,7 +2277,8 @@ class JuiceVaultWebRemote:
         if ui:
             await ui.update_panel(gid)
         await self.broadcast_state(gid)
-        return web.json_response({"success": True, "message": msg})
+        return web.json_response({"success": True, "message": msg,
+                                  "added": len(valid_tracks) if tracks and isinstance(tracks, list) else 1})
 
     async def _api_shortcuts(self, request):
         if not await self._authenticate(request):
@@ -2680,67 +2688,30 @@ class JuiceVaultWebRemote:
         except Exception as e:
             return web.json_response({"error": f"Failed fetching profile: {e}"}, status=500)
 
+    @staticmethod
+    def _account_error(error):
+        status = error.status if error.status in (400, 401, 403, 404, 410, 429, 503) else 502
+        return web.json_response({"ok": False, "error": str(error)}, status=status)
+
+    @staticmethod
+    def _account_response(request, session):
+        response = web.json_response({"ok": True, "success": True, "user": session["user"],
+                                      "token": session["accessToken"], "accessToken": session["accessToken"]})
+        if session.get("refreshToken"):
+            response.set_cookie("jv_refresh", session["refreshToken"], httponly=True,
+                                secure=request.secure or request.headers.get("X-Forwarded-Proto") == "https",
+                                samesite="Strict", path="/api/user", max_age=30 * 86400)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     async def _api_user_likes(self, request):
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
-        username = str(request.query.get("username", "")).strip().lower()
-        if not username or username in ("null", "undefined"):
-            username = "default"
-
-        # Get bot stored favorites for this user
-        if not hasattr(self.bot, "_jv_data"):
-            self.bot._jv_data = {}
-        bot_favs = self.bot._jv_data.setdefault("favorites", {})
-        local_user_favs = list(bot_favs.get(username, []))
-        if not local_user_favs and username != "default":
-            local_user_favs = list(bot_favs.get("default", []))
-
-        normalized_likes = []
-        if username and username != "default":
-            safe_user = quote(username, safe="")
-            url = f"https://api.juicevault.xyz/user/likes/public/{safe_user}"
-            headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-            try:
-                async with aiohttp.ClientSession() as session:
-                    async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=5)) as resp:
-                        if resp.status == 200:
-                            raw = await resp.json()
-                            raw_list = raw.get("data", []) if isinstance(raw, dict) and "data" in raw else (raw if isinstance(raw, list) else [])
-                            for item in raw_list:
-                                if isinstance(item, dict):
-                                    song = item.get("song") or {}
-                                    song_id = item.get("songId") or song.get("id") or item.get("id")
-                                    if song_id:
-                                        normalized_likes.append({
-                                            "id": song_id,
-                                            "title": song.get("title") or item.get("title") or "Untitled",
-                                            "artist": song.get("artist") or item.get("artist") or "Juice WRLD",
-                                            "cover_url": f"https://api.juicevault.xyz/cdn/music/covers/{song_id}",
-                                            "length": song.get("length") or item.get("length") or "—"
-                                        })
-            except Exception:
-                pass
-
-        # Merge bot-saved favorites on top of remote likes so bot-saved favorites are NEVER lost!
-        seen_ids = set()
-        final_likes = []
-        for f in local_user_favs:
-            fid = str(f.get("id") or f.get("songId") or f.get("title") or "").strip().lower()
-            if fid and fid not in seen_ids:
-                seen_ids.add(fid)
-                final_likes.append(f)
-        for r in normalized_likes:
-            rid = str(r.get("id") or r.get("songId") or r.get("title") or "").strip().lower()
-            if rid and rid not in seen_ids:
-                seen_ids.add(rid)
-                final_likes.append(r)
-
-        return web.json_response({
-            "success": True,
-            "likes": final_likes,
-            "data": final_likes,
-            "total": len(final_likes)
-        })
+        try:
+            likes = await account_likes(request.headers.get("X-JuiceVault-Account-Token", ""))
+            return web.json_response({"ok": True, "success": True, "likes": likes, "data": likes})
+        except AccountError as error:
+            return self._account_error(error)
 
     async def _api_user_favorite(self, request):
         if not await self._authenticate(request):
@@ -2749,6 +2720,21 @@ class JuiceVaultWebRemote:
             data = await request.json()
         except Exception:
             return web.json_response({"error": "Invalid JSON"}, status=400)
+        account_token = request.headers.get("X-JuiceVault-Account-Token", "")
+        if account_token:
+            track = data.get("track") if isinstance(data, dict) else None
+            song_id = str((track or {}).get("id") or "") if isinstance(track, dict) else ""
+            if not song_id or len(song_id) > 200 or not re.fullmatch(r"[A-Za-z0-9_-]+", song_id):
+                return web.json_response({"error": "This track cannot be saved on juice.v"}, status=400)
+            action_type = data.get("action")
+            if action_type not in ("add", "remove"):
+                return web.json_response({"error": "Choose add or remove"}, status=400)
+            try:
+                await account_request("DELETE" if action_type == "remove" else "POST",
+                                      "/user/likes/" + quote(song_id, safe=""), account_token)
+                return web.json_response({"success": True, "is_favorite": action_type == "add"})
+            except AccountError as error:
+                return self._account_error(error)
         username = await self._favorite_owner(request)
         if not username or username in ("null", "undefined"):
             username = "default"
@@ -2814,6 +2800,8 @@ class JuiceVaultWebRemote:
     async def _api_user_get_favorites(self, request):
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
+        if request.headers.get("X-JuiceVault-Account-Token"):
+            return await self._api_user_likes(request)
         username = await self._favorite_owner(request)
         if not username or username in ("null", "undefined"):
             username = "default"
@@ -2843,123 +2831,80 @@ class JuiceVaultWebRemote:
     async def _api_user_auth(self, request):
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
-        data = await request.json()
-        login = str(data.get("login") or data.get("username") or "").strip()
-        password = str(data.get("password") or "").strip()
-        provided_token = str(data.get("token") or "").strip()
-
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
         try:
-            async with aiohttp.ClientSession() as session:
-                if provided_token:
-                    auth_headers = {**headers, "Authorization": f"Bearer {provided_token}"}
-                    async with session.get("https://api.juicevault.xyz/user/auth/me", headers=auth_headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                        if resp.status == 200:
-                            me_data = await resp.json()
-                            user_obj = me_data.get("data") or me_data
-                            return web.json_response({"success": True, "user": user_obj, "accessToken": provided_token})
-                        return web.json_response({"error": f"Token verification failed (HTTP {resp.status})"}, status=400)
-
-                if not login or not password:
+            data = await request.json()
+            if not isinstance(data, dict):
+                raise ValueError()
+        except (ValueError, TypeError):
+            return web.json_response({"error": "Invalid JSON"}, status=400)
+        try:
+            if data.get("refresh"):
+                session = await account_refresh(request.cookies.get("jv_refresh", ""))
+            elif data.get("verifier"):
+                verifier = data["verifier"]
+                if not isinstance(verifier, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", verifier):
+                    return web.json_response({"error": "Invalid sign-in request"}, status=400)
+                payload = await account_request("POST", "/user/auth/handoff", body={"verifier": verifier})
+                tokens = payload.get("data") or {}
+                if not tokens.get("accessToken"):
+                    return web.json_response({"ok": True, "pending": True}, status=202)
+                session = await verified_tokens(tokens)
+            elif data.get("token"):
+                token = str(data["token"])
+                session = {"accessToken": token, "user": await account_user(token)}
+            else:
+                login = str(data.get("login") or data.get("username") or "").strip()
+                password = data.get("password")
+                if not login or not isinstance(password, str) or not password:
                     return web.json_response({"error": "Login and password required"}, status=400)
+                session = await account_login(login, password)
+            return self._account_response(request, session)
+        except AccountError as error:
+            return self._account_error(error)
 
-                # 1. Obtain login token & captcha challenge
-                async with session.post("https://api.juicevault.xyz/user/auth/token", headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as t_resp:
-                    if t_resp.status != 200:
-                        return web.json_response({"error": "Failed getting login challenge from JuiceVault"}, status=502)
-                    t_json = await t_resp.json()
-                    login_token = (t_json.get("data") or {}).get("token")
-                    if not login_token:
-                        return web.json_response({"error": "Invalid token response"}, status=502)
-
-                # 2. Extract captcha grant 'ca' from JWT
-                ca = None
-                try:
-                    parts = login_token.split(".")
-                    if len(parts) >= 2:
-                        payload_str = parts[1] + "=="
-                        decoded = base64.urlsafe_b64decode(payload_str.encode("utf-8"))
-                        payload_json = json.loads(decoded)
-                        ca = payload_json.get("ca")
-                except Exception:
-                    pass
-
-                login_headers = {**headers, "Content-Type": "application/json"}
-                if ca:
-                    login_headers["X-CA"] = str(ca)
-
-                # 3. Authenticate with JuiceVault
-                login_body = {"login": login, "password": password, "loginToken": login_token}
-                async with session.post("https://api.juicevault.xyz/user/auth/login", headers=login_headers, json=login_body, timeout=aiohttp.ClientTimeout(total=12)) as l_resp:
-                    l_json = await l_resp.json()
-                    if l_resp.status == 200 and l_json.get("success"):
-                        resp_data = l_json.get("data") or {}
-                        return web.json_response({
-                            "success": True,
-                            "ok": True,
-                            "user": resp_data.get("user"),
-                            "token": resp_data.get("accessToken"),
-                            "accessToken": resp_data.get("accessToken"),
-                            "refreshToken": resp_data.get("refreshToken")
-                        })
-                    err_msg = l_json.get("error") or f"Invalid login credentials (HTTP {l_resp.status})"
-                    return web.json_response({"error": err_msg}, status=401)
-        except Exception as e:
-            return web.json_response({"error": f"JuiceVault auth error: {e}"}, status=500)
+    async def _api_user_logout(self, request):
+        if not await self._authenticate(request):
+            return web.json_response({"error": "Unauthorized"}, status=401)
+        refresh = request.cookies.get("jv_refresh", "")
+        if refresh:
+            try:
+                await account_request("POST", "/user/auth/logout", body={"refreshToken": refresh})
+            except AccountError:
+                pass
+        response = web.json_response({"ok": True})
+        response.del_cookie("jv_refresh", path="/api/user")
+        return response
 
     async def _api_user_playlists(self, request):
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
-        username = request.query.get("username", "").strip()
-        auth_token = request.headers.get("X-JuiceVault-Account-Token", "")
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-
-        playlists = []
+        token = request.headers.get("X-JuiceVault-Account-Token", "")
+        if not token:
+            return web.json_response({"error": "Sign in to juice.v first"}, status=401)
         try:
-            async with aiohttp.ClientSession() as session:
-                # 1. If authorized token exists, fetch real user playlists
-                if auth_token:
-                    auth_headers = {**headers, "Authorization": f"Bearer {auth_token}"}
-                    async with session.get("https://api.juicevault.xyz/user/playlists", headers=auth_headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                        if resp.status == 200:
-                            p_data = await resp.json()
-                            raw_p = (p_data.get("data") or []) + (p_data.get("collaborated") or [])
-                            for p in raw_p:
-                                playlists.append({
-                                    "id": p.get("id"),
-                                    "name": p.get("name") or "Playlist",
-                                    "description": p.get("description") or "",
-                                    "song_count": p.get("songCount") or len(p.get("songs") or []),
-                                    "cover_url": p.get("coverImage") or "https://api.juicevault.xyz/favicon.ico",
-                                    "is_public": p.get("isPublic", True)
-                                })
+            payload = await account_request("GET", "/user/playlists", token)
+            playlists, seen = [], set()
+            for item in (payload.get("data") or []) + (payload.get("collaborated") or []):
+                playlist_id = str(item.get("_id") or item.get("id") or "")
+                if not playlist_id or playlist_id in seen:
+                    continue
+                seen.add(playlist_id)
+                playlists.append({"id": playlist_id, "name": item.get("name") or "Playlist",
+                                  "songCount": item.get("songCount", len(item.get("songs") or []))})
+            likes = await account_likes(token)
+            return web.json_response({"ok": True, "playlists": playlists, "likes": likes})
+        except AccountError as error:
+            return self._account_error(error)
 
-                # 2. Also fetch public likes for the user as a primary playlist
-                if username:
-                    safe_user = quote(username, safe="")
-                    async with session.get(f"https://api.juicevault.xyz/user/likes/public/{safe_user}", headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                        if resp.status == 200:
-                            l_data = await resp.json()
-                            likes_list = l_data.get("data") or []
-                            playlists.insert(0, {
-                                "id": "liked",
-                                "name": "Liked Songs",
-                                "description": f"Songs favorited by @{username} on JuiceVault.xyz",
-                                "song_count": len(likes_list),
-                                "cover_url": "https://api.juicevault.xyz/favicon.ico",
-                                "is_liked_playlist": True,
-                                "songs": [{
-                                    "id": x.get("songId") or (x.get("song") or {}).get("id"),
-                                    "title": (x.get("song") or {}).get("title") or "Untitled",
-                                    "artist": (x.get("song") or {}).get("artist") or "Juice WRLD",
-                                    "length": (x.get("song") or {}).get("length") or "—",
-                                    "cover_url": f"https://api.juicevault.xyz/cdn/music/covers/{x.get('songId') or (x.get('song') or {}).get('id')}"
-                                } for x in likes_list]
-                            })
-            likes_payload = (playlists[0].get("songs") if playlists and playlists[0].get("is_liked_playlist") else [])
-            return web.json_response({"success": True, "ok": True, "playlists": playlists, "likes": likes_payload})
-        except Exception as e:
-            return web.json_response({"error": str(e), "ok": False, "playlists": [], "likes": []}, status=500)
+    async def _api_user_playlist(self, request):
+        if not await self._authenticate(request):
+            return web.json_response({"error": "Unauthorized"}, status=401)
+        try:
+            songs = await account_playlist(request.headers.get("X-JuiceVault-Account-Token", ""),
+                                           request.query.get("id", ""))
+            return web.json_response({"ok": True, "songs": songs})
+        except AccountError as error:
+            return self._account_error(error)
 
 
 

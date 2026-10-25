@@ -3003,241 +3003,6 @@ HTML_INDEX = """<!DOCTYPE html>
       background: var(--accent-muted);
     }
 
-    /* ==========================================================
-       IDLE VISUALIZER FOCUS & BOTTOM-LEFT MINI PLAYER SYSTEM
-       ========================================================== */
-    .vis-focus-vignette {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 1;
-      background: radial-gradient(circle at center, transparent 35%, rgba(9, 9, 13, 0.72) 100%);
-      opacity: 0;
-      transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    body.vis-idle-focus-active .vis-focus-vignette {
-      opacity: 1;
-    }
-
-    /* Ambient Visualizer Canvas Focus State */
-    body.vis-idle-focus-active .ambient-visualizer-canvas {
-      opacity: 1 !important;
-      filter: drop-shadow(0 0 35px rgba(168, 85, 247, 0.65)) contrast(1.15) saturate(1.25) !important;
-      transform: scale(1.02) !important;
-      transition: all 0.75s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    }
-
-    body.vis-idle-focus-active .dynamic-cover-bg {
-      opacity: 0.95 !important;
-      filter: saturate(1.25) contrast(1.1) !important;
-      transition: all 0.75s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    }
-
-    /* Fading non-essential views during Visualizer Focus */
-    body.vis-idle-focus-active .app-header {
-      opacity: 0 !important;
-      pointer-events: none !important;
-      transform: translateY(-24px) scale(0.98) !important;
-      transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    }
-
-    body.vis-idle-focus-active .card-content-wrap {
-      opacity: 0 !important;
-      pointer-events: none !important;
-      transform: translateY(24px) scale(0.96) !important;
-      transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    }
-
-    body.vis-idle-focus-active .mobile-nav {
-      opacity: 0 !important;
-      pointer-events: none !important;
-      transform: translateY(30px) !important;
-      transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    }
-
-    /* MINI PLAYER IN BOTTOM-LEFT CORNER */
-    .card-player-wrap {
-      transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
-    }
-
-    body.vis-idle-focus-active .card-player-wrap {
-      position: fixed !important;
-      left: 28px !important;
-      bottom: 28px !important;
-      top: auto !important;
-      right: auto !important;
-      width: 370px !important;
-      max-width: calc(100vw - 56px) !important;
-      z-index: 1000 !important;
-      margin: 0 !important;
-      animation: miniPlayerFloatIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      transition: all 0.65s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    }
-
-    @keyframes miniPlayerFloatIn {
-      0% {
-        opacity: 0.5;
-        transform: translate3d(-24px, 24px, 0) scale(0.94);
-      }
-      100% {
-        opacity: 1;
-        transform: translate3d(0, 0, 0) scale(1);
-      }
-    }
-
-    body.vis-idle-focus-active .card-player-wrap .ui-card {
-      background: rgba(13, 11, 22, 0.85) !important;
-      backdrop-filter: blur(32px) saturate(190%) !important;
-      -webkit-backdrop-filter: blur(32px) saturate(190%) !important;
-      border: 1px solid rgba(168, 85, 247, 0.36) !important;
-      border-radius: 20px !important;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(168, 85, 247, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
-      padding: 13px 16px !important;
-      display: grid !important;
-      grid-template-columns: 56px 1fr !important;
-      grid-template-areas:
-        "tag tag"
-        "art meta"
-        "scrub scrub"
-        "ctrl ctrl";
-      gap: 8px 12px !important;
-      align-items: center !important;
-      transition: all 0.65s cubic-bezier(0.16, 1, 0.3, 1) !important;
-    }
-
-    /* Tag pill in mini player */
-    .vis-mini-focus-tag {
-      display: none;
-      grid-area: tag;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.62rem;
-      font-weight: 700;
-      color: var(--accent);
-      background: rgba(168, 85, 247, 0.12);
-      border: 1px solid rgba(168, 85, 247, 0.25);
-      border-radius: 999px;
-      padding: 3px 9px;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      font-family: 'JetBrains Mono', monospace;
-      animation: pulseFocusTag 2.5s infinite ease-in-out;
-    }
-    body.vis-idle-focus-active .vis-mini-focus-tag {
-      display: flex !important;
-    }
-    @keyframes pulseFocusTag {
-      0%, 100% { box-shadow: 0 0 0 rgba(168, 85, 247, 0); }
-      50% { box-shadow: 0 0 12px rgba(168, 85, 247, 0.35); }
-    }
-
-    /* Mini player cover art */
-    body.vis-idle-focus-active .card-player-wrap .player-visual-wrap {
-      grid-area: art;
-      width: 56px !important;
-      height: 56px !important;
-      min-width: 56px !important;
-      margin: 0 !important;
-      border-radius: 14px !important;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6) !important;
-      overflow: hidden !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap .player-cover {
-      width: 56px !important;
-      height: 56px !important;
-      border-radius: 14px !important;
-      object-fit: cover !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap .cover-visualizer-aura,
-    body.vis-idle-focus-active .card-player-wrap .player-visual-ambient {
-      display: none !important;
-    }
-
-    /* Mini player meta text */
-    body.vis-idle-focus-active .card-player-wrap .track-meta {
-      grid-area: meta;
-      margin: 0 !important;
-      min-width: 0 !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap .track-title-row {
-      gap: 6px !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap .soundwave-box {
-      display: none !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap .track-title {
-      font-size: 0.90rem !important;
-      white-space: nowrap !important;
-      overflow: hidden !important;
-      text-overflow: ellipsis !important;
-      max-width: 260px !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap .track-artist {
-      font-size: 0.72rem !important;
-      margin-top: 2px !important;
-      white-space: nowrap !important;
-      overflow: hidden !important;
-      text-overflow: ellipsis !important;
-      max-width: 260px !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap .pill-row,
-    body.vis-idle-focus-active .card-player-wrap .btn-fav {
-      display: none !important;
-    }
-
-    /* Mini scrubber */
-    body.vis-idle-focus-active .card-player-wrap .scrubber-wrap {
-      grid-area: scrub;
-      margin: 0 !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap .scrubber-track {
-      height: 4px !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap .scrubber-times {
-      font-size: 0.64rem !important;
-      margin-top: 2px !important;
-    }
-
-    /* Mini controls */
-    body.vis-idle-focus-active .card-player-wrap .controls-main {
-      grid-area: ctrl;
-      margin: 0 !important;
-      justify-content: center !important;
-      gap: 10px !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap #btnRepeat,
-    body.vis-idle-focus-active .card-player-wrap #btnShuffle,
-    body.vis-idle-focus-active .card-player-wrap [title="Rewind 10s"],
-    body.vis-idle-focus-active .card-player-wrap [title="Forward 10s"] {
-      display: none !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap .btn-play-pause {
-      width: 42px !important;
-      height: 42px !important;
-    }
-    body.vis-idle-focus-active .card-player-wrap #btnPrev,
-    body.vis-idle-focus-active .card-player-wrap #btnNext {
-      width: 36px !important;
-      height: 36px !important;
-    }
-
-    /* Hide auxiliary docks in mini mode */
-    body.vis-idle-focus-active .card-player-wrap .controls-sub,
-    body.vis-idle-focus-active .card-player-wrap .listen-together-card,
-    body.vis-idle-focus-active .card-player-wrap .telemetry-dock {
-      display: none !important;
-    }
-
-    @media (max-width: 859px) {
-      body.vis-idle-focus-active .card-player-wrap {
-        left: 12px !important;
-        right: 12px !important;
-        bottom: 14px !important;
-        width: auto !important;
-        max-width: none !important;
-      }
-    }
-
     /* Hands-Free Voice Command HUD */
     .btn-flat.voice-active {
       color: #38bdf8 !important;
@@ -3407,17 +3172,16 @@ HTML_INDEX = """<!DOCTYPE html>
   </style>
 
   <style id="roomRefresh">
+    #userSheet .sheet-panel { max-height:calc(100dvh - 24px); }
+    #userSheet #userLoginForm .btn-primary { background:var(--accent); color:#fff; border:1px solid transparent; border-radius:12px; }
+    #userSheet #userLoginForm .btn-flat { border-radius:12px; }
+    #userSheet input { padding:11px 12px; border:1px solid var(--border); border-radius:10px; background:rgba(0,0,0,.25); color:var(--text); }
+    @media (min-width:600px) { #userSheet { align-items:center; padding:24px; } #userSheet .sheet-panel { border:1px solid var(--border); border-radius:22px; } }
+
     :root { --surface: #111218; --surface-elevated: #191a23; --border: rgba(206,207,233,.11); --text-sub: #9899ab; --radius-lg: 22px; }
     html { scroll-behavior: smooth; }
     .backdrop-glow { background: radial-gradient(ellipse at 12% 0%, rgba(125,84,207,.13), transparent 48%), #090a10; }
     .app-container { position:relative; z-index:2; max-width:1340px; padding:32px 36px 60px; }
-    .room-intro { display:flex; align-items:center; justify-content:space-between; gap:24px; margin: 5px 0 30px; }
-    .room-eyebrow { color:#b8a3df; font:600 10px 'JetBrains Mono',monospace; letter-spacing:.18em; margin-bottom:12px; }
-    .room-intro h1 { font-size:clamp(28px,3vw,42px); letter-spacing:-.055em; font-weight:700; line-height:1.15; }
-    .room-intro h1 span { color:#c4a3ff; }
-    .room-intro p { font-size:13px; color:#9b9cac; margin-top:10px; line-height:1.6; }
-    .room-status { display:flex; align-items:center; gap:9px; padding:10px 14px; border:1px solid var(--border); border-radius:999px; color:#c2c2d0; font-size:11px; white-space:nowrap; background:#101118; }
-    .room-status > span:first-child { width:6px; height:6px; border-radius:50%; background:#a992d2; }
     .ui-card { background:linear-gradient(145deg,rgba(25,25,35,.96),rgba(15,16,23,.98)); border:1px solid var(--border); border-radius:22px; box-shadow:0 10px 35px rgba(0,0,0,.14); }
     .player-eyebrow { display:flex; justify-content:space-between; gap:12px; color:#a6a2b7; font:500 9px 'JetBrains Mono',monospace; letter-spacing:.12em; margin-bottom:22px; }
     .player-eyebrow > span:first-child { color:#d1b6fb; }
@@ -3447,12 +3211,6 @@ HTML_INDEX = """<!DOCTYPE html>
     @media (min-width:860px) and (max-width:999px) { .app-grid { grid-template-columns:minmax(300px,.9fr) minmax(0,1fr); gap:18px; } .app-container { padding:24px; } }
     @media (max-width:859px) {
       .app-container { padding:22px 16px calc(36px + var(--safe-bottom)); }
-      .room-intro { margin:4px 0 23px; gap:12px; align-items:flex-start; }
-      .room-intro h1 { font-size:29px; }
-      .room-intro p { font-size:12px; max-width:235px; }
-      .room-eyebrow { font-size:8px; letter-spacing:.13em; }
-      .room-status { padding:8px; font-size:0; margin-top:5px; }
-      .room-status > span:first-child { width:7px; height:7px; }
       #mainPlayerCard { padding:20px; }
       .player-eyebrow { font-size:8px; margin-bottom:18px; }
       .mobile-nav { margin:10px 16px 0; width:calc(100% - 32px); border:1px solid var(--border); border-radius:16px; background:#11121b; }
@@ -3467,7 +3225,6 @@ HTML_INDEX = """<!DOCTYPE html>
     <div id="dynamicCoverOverlay" class="dynamic-cover-overlay"></div>
   </div>
   <canvas id="ambientVisualizerCanvas" class="ambient-visualizer-canvas"></canvas>
-  <div class="vis-focus-vignette" id="visFocusVignette"></div>
   <div class="backdrop-glow"></div>
 
   <!-- Header -->
@@ -3601,25 +3358,10 @@ HTML_INDEX = """<!DOCTYPE html>
     </div>
 
     <!-- Responsive Grid -->
-    <section class="room-intro" aria-label="Listening session">
-      <div><div class="room-eyebrow">JUICEVAULT / LIVE SESSION</div>
-        <h1>Your listening room<span>.</span></h1>
-        <p>Queue a favorite. Set the mood. Listen together.</p></div>
-      <div class="room-status"><span></span><span id="roomStatus" role="status">Waiting for player</span></div>
-    </section>
     <div class="app-grid">
       <!-- LEFT COLUMN: NOW PLAYING CARD -->
       <div class="card-player-wrap" id="cardPlayerWrap">
         <div class="ui-card" id="mainPlayerCard">
-          <!-- Visualizer Idle Focus Mini Header Tag -->
-          <div class="vis-mini-focus-tag" id="visMiniFocusTag" onclick="exitVisIdleFocusMode(); resetVisIdleTimer();" style="cursor:pointer;" title="Click / Move mouse to restore full view">
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span class="telemetry-live-dot" style="width:6px; height:6px;"></span>
-              <span>Visualizer Focus</span>
-            </div>
-            <span style="opacity:0.75; font-size:0.58rem;">5s Idle • Move mouse to restore</span>
-          </div>
-
           <div class="player-eyebrow"><span>NOW PLAYING</span><span>JUICEVAULT RADIO</span></div>
           <div class="player-visual-wrap">
             <div class="player-visual-ambient" id="artAmbient"></div>
@@ -4689,7 +4431,7 @@ HTML_INDEX = """<!DOCTYPE html>
   </div>
 
   <!-- JuiceVault User Modal Sheet -->
-  <div class="sheet-backdrop" id="userSheet" onclick="if(event.target===this) closeUserModal()">
+  <div class="sheet-backdrop" id="userSheet" role="dialog" aria-modal="true" aria-label="juice.v account" onclick="if(event.target===this) closeUserModal()">
     <div class="sheet-panel" style="max-width:440px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <div style="display:flex; align-items:center; gap:10px;">
@@ -4697,7 +4439,7 @@ HTML_INDEX = """<!DOCTYPE html>
             <svg class="icon-svg" style="width:16px;height:16px;color:#fff;" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </div>
           <div>
-            <div style="font-weight:700; font-size:0.92rem; color:#fff;">JuiceVault.xyz Account</div>
+            <div style="font-weight:700; font-size:0.92rem; color:#fff;">Your juice.v account</div>
             <div style="font-size:0.72rem; color:var(--text-muted);">Sync profile &amp; save favorite tracks</div>
           </div>
         </div>
@@ -4752,36 +4494,21 @@ HTML_INDEX = """<!DOCTYPE html>
 
       <!-- Login Form (when not logged in) -->
       <div id="userLoginForm">
-        <!-- Auth Mode Toggle -->
-        <div style="display:flex; background:rgba(0,0,0,0.4); border:1px solid var(--border); border-radius:8px; padding:3px; margin-bottom:14px; gap:4px;">
-          <button id="authTabLogin" class="btn-kinetic" style="flex:1; padding:6px; font-size:0.75rem; border-radius:6px; background:var(--accent); color:#fff; border:none;" onclick="switchAuthMode('login')">Account Sign In</button>
-          <button id="authTabPublic" class="btn-kinetic" style="flex:1; padding:6px; font-size:0.75rem; border-radius:6px; background:transparent; color:var(--text-muted); border:none;" onclick="switchAuthMode('public')">Public Username</button>
+        <p style="font-size:0.8rem;color:var(--text-sub);line-height:1.6;margin-bottom:16px;">Connect your juice.v account to sync likes and private playlists. Sign in securely on juice.v, then return here.</p>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <button class="btn-kinetic btn-primary" style="padding:12px;justify-content:center;" onclick="startJuiceVaultBrowserLogin('google')">Continue with Google</button>
+          <button class="btn-kinetic btn-flat" style="padding:12px;justify-content:center;" onclick="startJuiceVaultBrowserLogin('discord')">Continue with Discord</button>
         </div>
-
-        <!-- Full Login Panel -->
-        <div id="authPanelLogin">
-          <p style="font-size:0.78rem; color:var(--text-muted); line-height:1.45; margin-bottom:12px;">
-            Sign in with your <strong>juicevault.xyz</strong> credentials to sync private playlists, likes, and full account stats.
-          </p>
-          <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
-            <input type="text" id="jvAuthLoginInput" class="search-field" placeholder="Username or Email" style="background:rgba(0,0,0,0.5); border:1px solid var(--border); border-radius:var(--radius-sm); padding:9px 12px; color:#fff;" onkeydown="if(event.key==='Enter') loginJuiceVaultUserFull()">
-            <input type="password" id="jvAuthPassInput" class="search-field" placeholder="Password" style="background:rgba(0,0,0,0.5); border:1px solid var(--border); border-radius:var(--radius-sm); padding:9px 12px; color:#fff;" onkeydown="if(event.key==='Enter') loginJuiceVaultUserFull()">
+        <div id="jvLoginStatus" role="status" style="font-size:0.75rem;line-height:1.6;margin:12px 0;color:var(--text-sub);"></div>
+        <a id="jvLoginContinue" target="_blank" rel="noopener noreferrer" style="display:none;color:var(--accent);">Open juice.v authorization</a>
+        <button id="jvLoginCancel" class="btn-kinetic btn-flat" style="display:none;margin:10px 0;" onclick="cancelJuiceVaultLogin()">Cancel sign-in</button>
+        <details style="margin-top:16px;"><summary style="font-size:0.75rem;cursor:pointer;color:var(--text-sub);">Use a juice.v password</summary>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+            <input type="text" id="jvAuthLoginInput" class="search-field" autocomplete="username" placeholder="Username or email">
+            <input type="password" id="jvAuthPassInput" class="search-field" autocomplete="current-password" placeholder="Password" onkeydown="if(event.key==='Enter') loginJuiceVaultUserFull()">
+            <button class="btn-kinetic btn-primary" id="jvAuthLoginBtn" style="padding:10px;justify-content:center;" onclick="loginJuiceVaultUserFull()">Sign in</button>
           </div>
-          <button class="btn-kinetic btn-primary" id="jvAuthLoginBtn" style="width:100%; padding:10px; font-size:0.82rem; justify-content:center;" onclick="loginJuiceVaultUserFull()">
-            Sign In to JuiceVault.xyz
-          </button>
-        </div>
-
-        <!-- Public Connect Panel -->
-        <div id="authPanelPublic" style="display:none;">
-          <p style="font-size:0.78rem; color:var(--text-muted); line-height:1.45; margin-bottom:12px;">
-            Enter any public <strong>juicevault.xyz</strong> username to display profile badges and stream their public likes.
-          </p>
-          <div style="display:flex; gap:8px; margin-bottom:8px;">
-            <input type="text" id="jvUsernameInput" class="search-field" placeholder="Username (e.g. ajaxfnc)" style="background:rgba(0,0,0,0.5); border:1px solid var(--border); border-radius:var(--radius-sm); padding:9px 12px; color:#fff;" onkeydown="if(event.key==='Enter') loginJuiceVaultUser()">
-            <button class="btn-kinetic btn-badge" style="padding:8px 14px;" onclick="loginJuiceVaultUser()">Connect</button>
-          </div>
-        </div>
+        </details>
 
         <div id="jvLoginError" style="font-size:0.74rem; color:var(--danger); display:none; margin-top:8px;"></div>
       </div>
@@ -4846,22 +4573,6 @@ HTML_INDEX = """<!DOCTYPE html>
         <button class="btn-kinetic btn-lt-action" id="visToggleMasterBtn" onclick="toggleVisualizerState()">
           <span id="visToggleMasterLabel">Enabled</span>
         </button>
-      </div>
-
-      <!-- Auto Focus (5s Idle Mini-Player) Switch -->
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:11px 14px; background:linear-gradient(135deg, rgba(168,85,247,0.1), rgba(56,189,248,0.05)); border:1px solid rgba(168,85,247,0.32); border-radius:var(--radius-sm); margin-bottom:12px;">
-        <div style="padding-right:12px;">
-          <div style="display:flex; align-items:center; gap:7px;">
-            <div style="font-size:0.8rem; font-weight:700; color:#fff;">Auto Focus (5s Inactivitate)</div>
-            <span class="lt-sync-badge live" style="font-size:0.58rem; padding:2px 6px;">Mini Player</span>
-          </div>
-          <div style="font-size:0.68rem; color:var(--text-sub); margin-top:3px; line-height:1.4;">
-            Când ești pe remote și nu miști mouse-ul timp de 5 secunde, playerul se micșorează în stânga jos și site-ul se focusează pe visualizer.
-          </div>
-        </div>
-        <label style="display:flex; align-items:center; cursor:pointer; flex-shrink:0;">
-          <input type="checkbox" id="visIdleFocusToggle" style="accent-color:var(--accent); width:20px; height:20px; cursor:pointer;" onchange="updateVisIdleFocusToggle(this.checked)">
-        </label>
       </div>
 
       <!-- Presets Grid (10 Presets) -->
@@ -7664,303 +7375,227 @@ HTML_INDEX = """<!DOCTYPE html>
 
     let userPlaylistsCache = [];
 
-    async function loadSavedBotFavorites() {
-      try {
-        const username = (currentJvUser && currentJvUser.username) || localStorage.getItem('jv_username') || 'default';
-        const res = await fetch(`/api/user/favorites?username=${encodeURIComponent(username)}&${apiQuery()}`, { headers: apiHeaders() });
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.favorites)) {
-          const merged = [...data.favorites];
-          const existingIds = new Set(data.favorites.map(x => String(x.id || x.songId || x.title).toLowerCase()));
-          userLikesCache.forEach(item => {
-            const iid = String(item.id || item.songId || item.title).toLowerCase();
-            if (!existingIds.has(iid)) {
-              merged.push(item);
-              existingIds.add(iid);
-            }
-          });
-          userLikesCache = merged;
-          userLikesSet = new Set(userLikesCache.map(x => String(x.id || x.songId || x.title).toLowerCase()));
-          localStorage.setItem('jv_likes', JSON.stringify(userLikesCache));
-          const favCountEl = document.getElementById('userFavsBtnCount');
-          if (favCountEl) favCountEl.innerText = userLikesCache.length;
-          const likedCountEl = document.getElementById('userLikedCount');
-          if (likedCountEl) likedCountEl.innerText = userLikesCache.length;
-          updateFavoriteButtonState();
-        }
-      } catch (e) {
-        console.warn('Failed loading bot favorites:', e);
-      }
+    let accountRefreshPromise = null;
+    let accountSyncPromise = null;
+    let accountGeneration = 0;
+    let accountLikesRevision = 0;
+    let browserLoginAttempt = 0;
+
+    function accountError(message) {
+      const element = document.getElementById('jvLoginError');
+      if (element) { element.textContent = message; element.style.display = 'block'; }
     }
 
-    function initJuiceVaultUser() {
-      try {
-        const savedUserStr = localStorage.getItem('jv_user');
-        if (savedUserStr) {
-          const user = JSON.parse(savedUserStr);
-          renderUserProfile(user);
-        }
-        const savedLikesStr = localStorage.getItem('jv_likes');
-        if (savedLikesStr) {
-          userLikesCache = JSON.parse(savedLikesStr);
-          userLikesSet = new Set(userLikesCache.map(x => String(x.id || x.songId || x.title).toLowerCase()));
-          const favCountEl = document.getElementById('userFavsBtnCount');
-          if (favCountEl) favCountEl.innerText = userLikesCache.length;
-        }
-        const username = localStorage.getItem('jv_username');
-        if (username) {
-          refreshJuiceVaultUserData(username);
-          loadJuiceVaultPlaylists();
-        }
-      } catch (e) {
-        console.warn('JuiceVault user init failed:', e);
+    async function accountPost(body) {
+      const response = await fetch(`/api/user/auth?${apiQuery()}`, {
+        method: 'POST', headers: apiHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body), cache: 'no-store'
+      });
+      const data = await response.json();
+      if (!response.ok || data.error) {
+        const error = new Error(data.error || 'juice.v sign-in failed');
+        error.status = response.status;
+        throw error;
       }
+      return data;
+    }
+
+    function acceptAccountSession(data) {
+      if (!data.user || !data.token) throw new Error('juice.v did not return a verified session');
+      localStorage.setItem('jv_account_token', data.token);
+      localStorage.setItem('jv_username', data.user.username);
+      localStorage.setItem('jv_user', JSON.stringify(data.user));
+      renderUserProfile(data.user);
+    }
+
+    async function accountFetch(path, options = {}) {
+      const generation = accountGeneration;
+      const send = () => fetch(`${path}${path.includes('?') ? '&' : '?'}${apiQuery()}`, {
+        ...options, cache: 'no-store', headers: apiHeaders(options.headers || {})
+      });
+      let response = await send();
+      if (response.status === 401 && localStorage.getItem('jv_account_token')) {
+        if (!accountRefreshPromise) {
+          accountRefreshPromise = accountPost({ refresh: true }).then(data => {
+            if (generation !== accountGeneration) throw new Error('Account changed');
+            acceptAccountSession(data);
+          }).finally(() => { accountRefreshPromise = null; });
+        }
+        await accountRefreshPromise;
+        response = await send();
+      }
+      const data = await response.json();
+      if (generation !== accountGeneration) throw new Error('Account changed');
+      if (!response.ok || data.error) throw new Error(data.error || 'juice.v sync failed');
+      return data;
+    }
+
+    function replaceAccountLikes(likes) {
+      userLikesCache = Array.isArray(likes) ? likes : [];
+      userLikesSet = new Set(userLikesCache.map(x => String(x.id).toLowerCase()));
+      localStorage.removeItem('jv_likes'); // Never restore another user's cached library.
+      ['userFavsBtnCount', 'userLikedCount'].forEach(id => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = userLikesCache.length;
+      });
       updateFavoriteButtonState();
-      loadSavedBotFavorites();
     }
 
-    function switchAuthMode(mode) {
-      const tabLogin = document.getElementById('authTabLogin');
-      const tabPub = document.getElementById('authTabPublic');
-      const panelLogin = document.getElementById('authPanelLogin');
-      const panelPub = document.getElementById('authPanelPublic');
-      const err = document.getElementById('jvLoginError');
-      if (err) err.style.display = 'none';
+    async function loadSavedBotFavorites() {
+      if (!currentJvUser) return;
+      return refreshJuiceVaultLikes();
+    }
 
-      if (mode === 'login') {
-        if (tabLogin) { tabLogin.style.background = 'var(--accent)'; tabLogin.style.color = '#fff'; }
-        if (tabPub) { tabPub.style.background = 'transparent'; tabPub.style.color = 'var(--text-muted)'; }
-        if (panelLogin) panelLogin.style.display = 'block';
-        if (panelPub) panelPub.style.display = 'none';
-      } else {
-        if (tabPub) { tabPub.style.background = 'var(--accent)'; tabPub.style.color = '#fff'; }
-        if (tabLogin) { tabLogin.style.background = 'transparent'; tabLogin.style.color = 'var(--text-muted)'; }
-        if (panelLogin) panelLogin.style.display = 'none';
-        if (panelPub) panelPub.style.display = 'block';
+    async function initJuiceVaultUser() {
+      const generation = accountGeneration;
+      const token = localStorage.getItem('jv_account_token');
+      localStorage.removeItem('jv_user');
+      localStorage.removeItem('jv_username');
+      localStorage.removeItem('jv_likes');
+      if (!token) return;
+      try {
+        let data;
+        try { data = await accountPost({ token }); }
+        catch (error) {
+          if (error.status !== 401) throw error;
+          data = await accountPost({ refresh: true });
+        }
+        if (generation !== accountGeneration) return;
+        acceptAccountSession(data);
+        await loadJuiceVaultPlaylists(true);
+      } catch (error) {
+        accountError(error.message);
+        if (error.status === 401 || error.status === 403) localStorage.removeItem('jv_account_token');
       }
     }
 
     function openUserModal() {
       const sheet = document.getElementById('userSheet');
       if (sheet) sheet.classList.add('active');
-      const err = document.getElementById('jvLoginError');
-      if (err) err.style.display = 'none';
-      const input = document.getElementById('jvAuthLoginInput') || document.getElementById('jvUsernameInput');
-      if (input && !currentJvUser) {
-        setTimeout(() => input.focus(), 100);
-      }
     }
-
     function closeUserModal() {
       const sheet = document.getElementById('userSheet');
       if (sheet) sheet.classList.remove('active');
     }
 
+    function cancelJuiceVaultLogin() {
+      browserLoginAttempt++;
+      const status = document.getElementById('jvLoginStatus');
+      if (status) status.textContent = '';
+      document.getElementById('jvLoginContinue').style.display = 'none';
+      document.getElementById('jvLoginCancel').style.display = 'none';
+    }
+
+    async function startJuiceVaultBrowserLogin(provider) {
+      if (!['google', 'discord'].includes(provider)) return;
+      if (!window.isSecureContext || !crypto.subtle) {
+        accountError('Open the remote through HTTPS to sign in securely.');
+        return;
+      }
+      cancelJuiceVaultLogin();
+      const attempt = browserLoginAttempt;
+      const generation = ++accountGeneration;
+      accountSyncPromise = null;
+      const encode = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+      const verifier = encode(crypto.getRandomValues(new Uint8Array(32)));
+      const challenge = encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+      if (attempt !== browserLoginAttempt) return;
+      // juice.v's published desktop client exposes this shared handoff, including provider selection.
+      const url = 'https://juicevault.xyz/connect/spotify?' + new URLSearchParams({ challenge, client: 'spicetify', provider });
+      const link = document.getElementById('jvLoginContinue');
+      link.href = url; link.style.display = 'inline-block';
+      document.getElementById('jvLoginCancel').style.display = 'inline-flex';
+      const letters = challenge.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8);
+      document.getElementById('jvLoginStatus').textContent = `Approve code ${letters.slice(0,4)}-${letters.slice(4)} on juice.v, then return here. juice.v currently labels its shared desktop authorization as Spotify.`;
+      document.getElementById('jvLoginError').style.display = 'none';
+      // A persistent link also works when browser popup restrictions prevent opening a new tab.
+      window.open(url, '_blank', 'noopener,noreferrer');
+      const deadline = Date.now() + 5 * 60 * 1000;
+      while (attempt === browserLoginAttempt && Date.now() < deadline) {
+        try {
+          const data = await accountPost({ verifier });
+          if (attempt !== browserLoginAttempt || generation !== accountGeneration) return;
+          if (!data.pending) {
+            replaceAccountLikes([]); userPlaylistsCache = [];
+            acceptAccountSession(data);
+            cancelJuiceVaultLogin(); closeUserModal();
+            await loadJuiceVaultPlaylists(true);
+            showToast('Connected to juice.v');
+            return;
+          }
+        } catch (error) {
+          if (attempt !== browserLoginAttempt) return;
+          if (![429, 503].includes(error.status)) {
+            cancelJuiceVaultLogin();
+            accountError(error.status === 404 ? 'juice.v browser authorization is currently unavailable. Try again later or use a juice.v password.' : error.message);
+            return;
+          }
+        }
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+      if (attempt === browserLoginAttempt) { cancelJuiceVaultLogin(); accountError('Sign-in expired. Please try again.'); }
+    }
+
     async function loginJuiceVaultUserFull() {
-      const loginInput = document.getElementById('jvAuthLoginInput');
-      const passInput = document.getElementById('jvAuthPassInput');
-      const errEl = document.getElementById('jvLoginError');
-      const btn = document.getElementById('jvAuthLoginBtn');
-      const username = (loginInput ? loginInput.value : '').trim();
-      const password = (passInput ? passInput.value : '').trim();
-
-      if (!username || !password) {
-        if (errEl) {
-          errEl.innerText = 'Please enter both username/email and password';
-          errEl.style.display = 'block';
-        }
-        return;
-      }
-
-      if (errEl) errEl.style.display = 'none';
-      if (btn) {
-        btn.disabled = true;
-        btn.innerText = 'Signing in...';
-      }
-      showToast(`Logging in to JuiceVault.xyz...`);
-
+      if (!window.isSecureContext) { accountError('Open the remote through HTTPS to sign in securely.'); return; }
+      const button = document.getElementById('jvAuthLoginBtn');
+      const password = document.getElementById('jvAuthPassInput');
+      cancelJuiceVaultLogin();
+      const generation = ++accountGeneration;
+      accountSyncPromise = null;
+      button.disabled = true;
       try {
-        const res = await fetch(`/api/user/auth?${apiQuery()}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...apiHeaders() },
-          body: JSON.stringify({ username, password })
-        });
-        const data = await res.json();
-        if (btn) {
-          btn.disabled = false;
-          btn.innerText = 'Sign In to JuiceVault.xyz';
-        }
-
-        if (!data.ok || !data.user) {
-          if (errEl) {
-            errEl.innerText = data.error || 'Authentication failed. Check credentials.';
-            errEl.style.display = 'block';
-          }
-          return;
-        }
-
-        const user = data.user;
-        const token = data.token;
-        if (token) localStorage.setItem('jv_account_token', token);
-        localStorage.setItem('jv_username', user.username || username);
-        localStorage.setItem('jv_user', JSON.stringify(user));
-        renderUserProfile(user);
-        showToast(`Connected as @${user.username || username}!`);
+        const data = await accountPost({ login: document.getElementById('jvAuthLoginInput').value.trim(), password: password.value });
+        if (generation !== accountGeneration) return;
+        replaceAccountLikes([]); userPlaylistsCache = [];
+        acceptAccountSession(data); password.value = '';
         closeUserModal();
         await loadJuiceVaultPlaylists(true);
-      } catch (err) {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerText = 'Sign In to JuiceVault.xyz';
-        }
-        if (errEl) {
-          errEl.innerText = `Connection failed: ${err.message}`;
-          errEl.style.display = 'block';
-        }
-      }
+        showToast('Connected to juice.v');
+      } catch (error) { accountError(error.message); }
+      finally { button.disabled = false; }
     }
 
-    async function loginJuiceVaultUser() {
-      const input = document.getElementById('jvUsernameInput');
-      const errEl = document.getElementById('jvLoginError');
-      const username = (input ? input.value : '').trim();
-      if (!username) {
-        if (errEl) {
-          errEl.innerText = 'Please enter a JuiceVault.xyz username';
-          errEl.style.display = 'block';
-        }
-        return;
-      }
-      if (errEl) errEl.style.display = 'none';
-      showToast(`Connecting @${username}...`);
-
-      try {
-        const res = await fetch(`/api/user/profile?username=${encodeURIComponent(username)}&${apiQuery()}`, { headers: apiHeaders() });
-        const data = await res.json();
-        const user = data.user || data.data;
-        if (data.error || !user) {
-          if (errEl) {
-            errEl.innerText = data.error || 'User not found on JuiceVault.xyz';
-            errEl.style.display = 'block';
-          }
-          return;
-        }
-        localStorage.setItem('jv_username', username);
-        localStorage.setItem('jv_user', JSON.stringify(user));
-        renderUserProfile(user);
-        showToast(`Connected as @${user.username || username}`);
-        closeUserModal();
-        await refreshJuiceVaultLikes(username);
-        await loadJuiceVaultPlaylists(true);
-      } catch (err) {
-        if (errEl) {
-          errEl.innerText = `Connection failed: ${err.message}`;
-          errEl.style.display = 'block';
-        }
-      }
+    async function refreshJuiceVaultUserData() {
+      return loadJuiceVaultPlaylists(true);
     }
-
-    async function refreshJuiceVaultUserData(username) {
-      try {
-        const res = await fetch(`/api/user/profile?username=${encodeURIComponent(username)}&${apiQuery()}`, { headers: apiHeaders() });
-        const data = await res.json();
-        const user = data.user || data.data;
-        if (user) {
-          localStorage.setItem('jv_user', JSON.stringify(user));
-          renderUserProfile(user);
-        }
-        await refreshJuiceVaultLikes(username);
-      } catch (e) {}
+    async function refreshJuiceVaultLikes() {
+      if (!currentJvUser) return;
+      const revision = accountLikesRevision;
+      const data = await accountFetch('/api/user/likes');
+      if (revision === accountLikesRevision && !favoriteUpdatePending) replaceAccountLikes(data.likes);
     }
-
-    async function refreshJuiceVaultLikes(username) {
-      try {
-        const res = await fetch(`/api/user/likes?username=${encodeURIComponent(username)}&${apiQuery()}`, { headers: apiHeaders() });
-        const data = await res.json();
-        const likes = data.likes || data.data;
-        if (likes && Array.isArray(likes)) {
-          const merged = [...likes];
-          const existingIds = new Set(likes.map(x => String(x.id || x.songId || x.title).toLowerCase()));
-          userLikesCache.forEach(item => {
-            const iid = String(item.id || item.songId || item.title).toLowerCase();
-            if (!existingIds.has(iid)) {
-              merged.push(item);
-              existingIds.add(iid);
-            }
-          });
-          userLikesCache = merged;
-          userLikesSet = new Set(userLikesCache.map(x => String(x.id || x.songId || x.title).toLowerCase()));
-          localStorage.setItem('jv_likes', JSON.stringify(userLikesCache));
-          const favCountEl = document.getElementById('userFavsBtnCount');
-          if (favCountEl) favCountEl.innerText = userLikesCache.length;
-          const likedCountEl = document.getElementById('userLikedCount');
-          if (likedCountEl) likedCountEl.innerText = userLikesCache.length;
-          updateFavoriteButtonState();
-        }
-      } catch (e) {}
-    }
-
     async function loadJuiceVaultPlaylists(force = false) {
       const container = document.getElementById('jvPlaylistsContent');
       if (!container) return;
-
-      const username = localStorage.getItem('jv_username');
-      if (!username) {
-        container.innerHTML = `
-          <div style="font-size:0.78rem; color:var(--text-sub); text-align:center; padding:16px 8px;">
-            Connect your JuiceVault.xyz account to access your personal playlists and liked songs.
-            <div style="margin-top:10px;">
-              <button class="btn-kinetic btn-primary" style="padding:6px 14px; font-size:0.75rem;" onclick="openUserModal()">Connect Account</button>
-            </div>
-          </div>`;
+      if (!currentJvUser) {
+        container.innerHTML = '<div style="padding:16px;color:var(--text-sub);font-size:0.8rem;">Sign in to juice.v to sync your likes and playlists. <button class="btn-kinetic btn-flat" onclick="openUserModal()">Connect account</button></div>';
         return;
       }
-
-      if (!force && userPlaylistsCache.length > 0) {
-        renderJuiceVaultPlaylists();
-        return;
-      }
-
-      container.innerHTML = '<div style="font-size:0.75rem; color:var(--text-muted); text-align:center; padding:12px;">Syncing playlists from JuiceVault.xyz...</div>';
-
-      try {
-        const q = new URLSearchParams({
-          username: username,
-          // Account credentials travel in the dedicated request header.
-        });
-        const res = await fetch(`/api/user/playlists?${q.toString()}&${apiQuery()}`, { headers: apiHeaders() });
-        const data = await res.json();
-        if (!data.ok) {
-          container.innerHTML = `<div style="font-size:0.75rem; color:var(--text-sub); padding:10px; text-align:center;">Could not load playlists: ${escapeHtml(data.error || 'Server error')}</div>`;
-          return;
+      if (accountSyncPromise) return accountSyncPromise;
+      if (!force && userPlaylistsCache.length) { renderJuiceVaultPlaylists(); return; }
+      const generation = accountGeneration;
+      const revision = accountLikesRevision;
+      const sync = (async () => {
+        try {
+          const data = await accountFetch('/api/user/playlists');
+          if (generation !== accountGeneration) return;
+          userPlaylistsCache = data.playlists || [];
+          if (revision === accountLikesRevision && !favoriteUpdatePending) replaceAccountLikes(data.likes);
+          renderJuiceVaultPlaylists();
+        } catch (error) {
+          if (generation === accountGeneration) container.innerHTML = `<div role="alert" style="padding:12px;color:var(--danger);font-size:0.8rem;">${escapeHtml(error.message)} <button class="btn-kinetic btn-flat" onclick="loadJuiceVaultPlaylists(true)">Retry sync</button></div>`;
         }
-
-        userPlaylistsCache = data.playlists || [];
-        if (data.likes && Array.isArray(data.likes)) {
-          const merged = [...data.likes];
-          const existingIds = new Set(data.likes.map(x => String(x.id || x.songId || x.title).toLowerCase()));
-          userLikesCache.forEach(item => {
-            const iid = String(item.id || item.songId || item.title).toLowerCase();
-            if (!existingIds.has(iid)) {
-              merged.push(item);
-              existingIds.add(iid);
-            }
-          });
-          userLikesCache = merged;
-          userLikesSet = new Set(userLikesCache.map(x => String(x.id || x.songId || x.title).toLowerCase()));
-          localStorage.setItem('jv_likes', JSON.stringify(userLikesCache));
-          const favCountEl = document.getElementById('userFavsBtnCount');
-          if (favCountEl) favCountEl.innerText = userLikesCache.length;
-          const likedCountEl = document.getElementById('userLikedCount');
-          if (likedCountEl) likedCountEl.innerText = userLikesCache.length;
-          updateFavoriteButtonState();
-        }
-
-        renderJuiceVaultPlaylists();
-      } catch (err) {
-        container.innerHTML = `<div style="font-size:0.75rem; color:var(--danger); padding:10px; text-align:center;">Sync error: ${escapeHtml(err.message)}</div>`;
-      }
+      })().finally(() => { if (accountSyncPromise === sync) accountSyncPromise = null; });
+      accountSyncPromise = sync;
+      return sync;
     }
+    setInterval(() => {
+      if (currentJvUser && document.visibilityState === 'visible') loadJuiceVaultPlaylists(true);
+    }, 30000);
+    document.addEventListener('visibilitychange', () => {
+      if (currentJvUser && document.visibilityState === 'visible') loadJuiceVaultPlaylists(true);
+    });
 
     function renderJuiceVaultPlaylists() {
       const container = document.getElementById('jvPlaylistsContent');
@@ -7977,7 +7612,7 @@ HTML_INDEX = """<!DOCTYPE html>
             </div>
             <div class="jv-playlist-meta">
               <div class="jv-playlist-title">Liked Songs</div>
-              <div class="jv-playlist-sub">${likesCount} track${likesCount === 1 ? '' : 's'} • Saved Vault Favorites</div>
+              <div class="jv-playlist-sub">${likesCount} track${likesCount === 1 ? '' : 's'} • Synced with juice.v</div>
             </div>
           </div>
           <div class="jv-playlist-actions">
@@ -8025,47 +7660,35 @@ HTML_INDEX = """<!DOCTYPE html>
       });
     }
 
-    async function playUserLikes(shuffle = true) {
-      if (!userLikesCache || userLikesCache.length === 0) {
-        showToast('No liked songs in your JuiceVault account');
-        return;
+    async function queueAccountTracks(tracks, shuffle) {
+      const list = [...tracks];
+      if (!list.length) { showToast('No songs in this list'); return; }
+      if (shuffle) for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]];
       }
-      showToast(`Queueing ${userLikesCache.length} liked tracks on Discord...`);
-      const tracksToQueue = [...userLikesCache];
-      if (shuffle) {
-        for (let i = tracksToQueue.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [tracksToQueue[i], tracksToQueue[j]] = [tracksToQueue[j], tracksToQueue[i]];
+      let queued = 0;
+      try {
+        for (let offset = 0; offset < list.length; offset += 250) {
+          const response = await fetch(`/api/queue/add?${apiQuery()}`, {
+            method: 'POST', headers: apiHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ tracks: list.slice(offset, offset + 250), play_now: offset === 0, guild_id: currentGuildId })
+          });
+          const data = await response.json();
+          if (!response.ok || data.error) throw new Error(data.error || 'Could not queue songs');
+          queued += data.added ?? list.slice(offset, offset + 250).length;
         }
-      }
-      for (let i = 0; i < Math.min(tracksToQueue.length, 25); i++) {
-        const item = tracksToQueue[i];
-        await action('play_track', { track_id: item.id || item.songId || item.title });
-        await new Promise(r => setTimeout(r, 60));
-      }
-      showToast(`Queued ${Math.min(tracksToQueue.length, 25)} favorites!`);
+        showToast(`Queued ${queued} songs on Discord`); loadQueue();
+      } catch (error) { showToast(`Queued ${queued} songs. ${error.message}`); }
     }
-
-    async function playJuiceVaultCustomPlaylist(plId, shuffle = true) {
-      const pl = userPlaylistsCache.find(x => (x.id === plId || x.name === plId));
-      if (!pl || !pl.songs || pl.songs.length === 0) {
-        showToast('Playlist is empty');
-        return;
-      }
-      const list = [...pl.songs];
-      if (shuffle) {
-        for (let i = list.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [list[i], list[j]] = [list[j], list[i]];
-        }
-      }
-      showToast(`Queueing "${pl.name || 'Playlist'}" on Discord...`);
-      for (let i = 0; i < Math.min(list.length, 25); i++) {
-        const song = list[i];
-        await action('play_track', { track_id: song.id || song.songId || song.title });
-        await new Promise(r => setTimeout(r, 60));
-      }
-      showToast(`Queued ${Math.min(list.length, 25)} tracks from ${pl.name || 'Playlist'}!`);
+    async function playUserLikes(shuffle = true) {
+      try { await refreshJuiceVaultLikes(); await queueAccountTracks(userLikesCache, shuffle); }
+      catch (error) { showToast(error.message); }
+    }
+    async function playJuiceVaultCustomPlaylist(id, shuffle = true) {
+      try {
+        const data = await accountFetch('/api/user/playlist?id=' + encodeURIComponent(id));
+        await queueAccountTracks(data.songs || [], shuffle);
+      } catch (error) { showToast(error.message); }
     }
 
     function renderUserProfile(user) {
@@ -8135,6 +7758,8 @@ HTML_INDEX = """<!DOCTYPE html>
     }
 
     function logoutUser() {
+      cancelJuiceVaultLogin(); accountGeneration++; accountSyncPromise = null;
+      fetch(`/api/user/logout?${apiQuery()}`, { method: 'POST', headers: apiHeaders() }).catch(() => {});
       currentJvUser = null;
       userLikesCache = [];
       userLikesSet.clear();
@@ -8698,107 +8323,42 @@ HTML_INDEX = """<!DOCTYPE html>
       }
     }
 
-    async function toggleCurrentSongFavorite() {
-      const t = currentState && currentState.track;
-      if (!t) {
-        showToast('No track is currently playing');
-        return;
-      }
-
-      const username = (currentJvUser && currentJvUser.username) || localStorage.getItem('jv_username') || 'default';
-      const tid = String(t.id || t.title || '').toLowerCase();
-      const isFav = userLikesSet.has(tid) || userLikesSet.has(String(t.title || '').toLowerCase());
-
-      if (isFav) {
-        userLikesSet.delete(tid);
-        if (t.title) userLikesSet.delete(String(t.title).toLowerCase());
-        userLikesCache = userLikesCache.filter(x => {
-          const xid = String(x.id || x.songId || x.title || '').toLowerCase();
-          return xid !== tid && xid !== String(t.title || '').toLowerCase();
-        });
-        showToast(`Removed "${t.title}" from favorites`);
-      } else {
-        const newFav = {
-          id: t.id || tid,
-          title: t.title || 'Untitled Track',
-          artist: t.artist || 'Juice WRLD',
-          cover_url: t.cover_url || (t.id ? `https://api.juicevault.xyz/cdn/music/covers/${t.id}` : 'https://api.juicevault.xyz/favicon.ico'),
-          length: t.length || '—'
-        };
-        userLikesSet.add(tid);
-        if (t.title) userLikesSet.add(String(t.title).toLowerCase());
-        userLikesCache.unshift(newFav);
-        showToast(`Added "${t.title}" to favorites! ❤️`);
-      }
-
-      localStorage.setItem('jv_likes', JSON.stringify(userLikesCache));
-      const favCountEl = document.getElementById('userFavsBtnCount');
-      if (favCountEl) favCountEl.innerText = userLikesCache.length;
-      const likedCountEl = document.getElementById('userLikedCount');
-      if (likedCountEl) likedCountEl.innerText = userLikesCache.length;
-      updateFavoriteButtonState();
-
-      // Sync with Bot Server API
+    let favoriteUpdatePending = false;
+    async function saveAccountFavorite(track, action) {
+      if (!currentJvUser) { openUserModal(); showToast('Sign in to juice.v to save songs'); return false; }
+      if (favoriteUpdatePending) return false;
+      favoriteUpdatePending = true; accountLikesRevision++;
+      const generation = accountGeneration;
       try {
-        const res = await fetch(`/api/user/favorite?${apiQuery()}`, {
-          method: 'POST',
-          headers: apiHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({
-            username: username,
-            track: t,
-            action: isFav ? 'remove' : 'add'
-          })
+        await accountFetch('/api/user/favorite', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ track, action })
         });
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.favorites)) {
-          userLikesCache = data.favorites;
-          userLikesSet = new Set(userLikesCache.map(x => String(x.id || x.songId || x.title).toLowerCase()));
-          localStorage.setItem('jv_likes', JSON.stringify(userLikesCache));
-          if (favCountEl) favCountEl.innerText = userLikesCache.length;
-          if (likedCountEl) likedCountEl.innerText = userLikesCache.length;
-          updateFavoriteButtonState();
-        }
-      } catch (err) {
-        console.warn('Favorite API sync failed:', err);
-      }
+        if (generation !== accountGeneration) return false;
+        const list = userLikesCache.filter(item => String(item.id) !== String(track.id));
+        if (action === 'add') list.unshift(track);
+        replaceAccountLikes(list); renderJuiceVaultPlaylists();
+        showToast(action === 'add' ? 'Saved on juice.v' : 'Removed on juice.v');
+        // Refresh may fail independently after the confirmed write; keep its confirmed state.
+        refreshJuiceVaultLikes().catch(() => {});
+        return true;
+      } catch (error) { showToast(error.message); return false; }
+      finally { favoriteUpdatePending = false; }
     }
-
-    async function removeFavoriteByIndex(idx) {
-      if (idx < 0 || idx >= userLikesCache.length) return;
-      const t = userLikesCache[idx];
-      const username = (currentJvUser && currentJvUser.username) || localStorage.getItem('jv_username') || 'default';
-      const tid = String(t.id || t.songId || t.title || '').toLowerCase();
-
-      userLikesSet.delete(tid);
-      if (t.title) userLikesSet.delete(String(t.title).toLowerCase());
-      userLikesCache.splice(idx, 1);
-      localStorage.setItem('jv_likes', JSON.stringify(userLikesCache));
-
-      const favCountEl = document.getElementById('userFavsBtnCount');
-      if (favCountEl) favCountEl.innerText = userLikesCache.length;
-      const likedCountEl = document.getElementById('userLikedCount');
-      if (likedCountEl) likedCountEl.innerText = userLikesCache.length;
-      updateFavoriteButtonState();
-      viewUserFavorites();
-      showToast(`Removed "${t.title}" from favorites`);
-
-      try {
-        await fetch(`/api/user/favorite?${apiQuery()}`, {
-          method: 'POST',
-          headers: apiHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({
-            username: username,
-            track: t,
-            action: 'remove'
-          })
-        });
-      } catch (e) {}
+    async function toggleCurrentSongFavorite() {
+      const track = currentState && currentState.track;
+      if (!track) { showToast('No track is currently playing'); return; }
+      await saveAccountFavorite(track, userLikesSet.has(String(track.id).toLowerCase()) ? 'remove' : 'add');
+    }
+    async function removeFavoriteByIndex(index) {
+      const track = userLikesCache[index];
+      if (track && await saveAccountFavorite(track, 'remove')) viewUserFavorites();
     }
 
     async function viewUserFavorites() {
       closeUserModal();
       if (!userLikesCache || userLikesCache.length === 0) {
-        await loadSavedBotFavorites();
+        try { await loadSavedBotFavorites(); } catch (error) { showToast(error.message); return; }
       }
       if (!userLikesCache || userLikesCache.length === 0) {
         showToast('No favorite songs saved yet');
@@ -9310,7 +8870,7 @@ HTML_INDEX = """<!DOCTYPE html>
     let visCoverDim = parseInt(localStorage.getItem('jv_vis_cover_dim') || '62', 10);
     let visCoverPulse = localStorage.getItem('jv_vis_cover_pulse') !== 'false';
     let currentCoverBgUrl = '';
-    let visIdleFocusEnabled = localStorage.getItem('jv_vis_idle_focus') === 'true';
+    let visIdleFocusEnabled = false; // Retired automatic layout changes, including saved preferences.
     let visIdleTimer = null;
     let isVisIdleFocusActive = false;
     let lastUserActivityMouseX = 0;
@@ -9626,91 +9186,11 @@ HTML_INDEX = """<!DOCTYPE html>
     // ========================================================
     // IDLE VISUALIZER FOCUS & BOTTOM-LEFT MINI PLAYER CONTROLLER
     // ========================================================
-    function updateVisIdleFocusToggle(enabled) {
-      visIdleFocusEnabled = !!enabled;
-      try { localStorage.setItem('jv_vis_idle_focus', visIdleFocusEnabled ? 'true' : 'false'); } catch (e) {}
-      const idleToggle = document.getElementById('visIdleFocusToggle');
-      if (idleToggle) idleToggle.checked = visIdleFocusEnabled;
-      if (visIdleFocusEnabled) {
-        showToast('Auto Focus (5s): Activat • Playerul se micșorează în stânga jos');
-        resetVisIdleTimer();
-      } else {
-        showToast('Auto Focus: Dezactivat');
-        exitVisIdleFocusMode();
-        if (visIdleTimer) {
-          clearTimeout(visIdleTimer);
-          visIdleTimer = null;
-        }
-      }
-    }
-
-    function enterVisIdleFocusMode() {
-      if (isVisIdleFocusActive) return;
-      if (!visIdleFocusEnabled) return;
-
-      // Guard: do not activate if any modal or sheet is open
-      const activeModal = document.querySelector('.sheet-backdrop.active, .sheet-backdrop.visible, .modal-backdrop.active, .tutorial-modal-backdrop.active');
-      if (activeModal) return;
-
-      // Guard: do not activate if user is typing in a form field
-      const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
-      if (['input', 'textarea', 'select'].includes(tag)) return;
-
-      // On mobile screens (<860px), only enter if player tab is active
-      if (window.innerWidth < 860) {
-        const playerBtn = document.getElementById('mobileBtnPlayer');
-        if (playerBtn && !playerBtn.classList.contains('active')) return;
-      }
-
-      isVisIdleFocusActive = true;
-      document.body.classList.add('vis-idle-focus-active');
-
-      // Make sure ambient visualizer canvas is active and rendering
-      const canvas = document.getElementById('ambientVisualizerCanvas');
-      if (canvas && !canvas.classList.contains('active')) {
-        canvas.classList.add('active');
-        canvas.style.opacity = visOpacity;
-      }
-    }
-
     function exitVisIdleFocusMode() {
-      if (!isVisIdleFocusActive) return;
       isVisIdleFocusActive = false;
       document.body.classList.remove('vis-idle-focus-active');
     }
-
-    function resetVisIdleTimer() {
-      if (visIdleTimer) {
-        clearTimeout(visIdleTimer);
-        visIdleTimer = null;
-      }
-      if (!visIdleFocusEnabled) return;
-
-      visIdleTimer = setTimeout(() => {
-        enterVisIdleFocusMode();
-      }, 5000);
-    }
-
-    function handleUserActivity(e) {
-      if (!visIdleFocusEnabled) return;
-
-      // Micro-jitter deadband for high-DPI mouse sensors
-      if (e && e.type === 'mousemove') {
-        const dx = Math.abs(e.clientX - lastUserActivityMouseX);
-        const dy = Math.abs(e.clientY - lastUserActivityMouseY);
-        if (dx < 3 && dy < 3) return;
-        lastUserActivityMouseX = e.clientX;
-        lastUserActivityMouseY = e.clientY;
-      }
-
-      // If currently in focus mode, smoothly restore normal layout!
-      if (isVisIdleFocusActive) {
-        exitVisIdleFocusMode();
-      }
-
-      // Restart 5-second inactivity countdown
-      resetVisIdleTimer();
-    }
+    function resetVisIdleTimer() {} // Compatibility for existing visualizer controls.
 
     function resetVisualizerSettings() {
       visPreset = 'aurora_mesh';
@@ -10423,14 +9903,6 @@ HTML_INDEX = """<!DOCTYPE html>
         mini.classList.remove('visible');
       }
     });
-
-    // Idle focus mode user activity listeners
-    ['mousemove', 'mousedown', 'pointerdown', 'keydown', 'touchstart', 'touchmove', 'wheel'].forEach(evt => {
-      window.addEventListener(evt, handleUserActivity, { passive: true });
-    });
-    if (visIdleFocusEnabled) {
-      resetVisIdleTimer();
-    }
 
     // Instant paint from local cache (0ms perceived startup)
     try {

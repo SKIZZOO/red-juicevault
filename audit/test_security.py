@@ -160,7 +160,7 @@ class SafetyTests(unittest.IsolatedAsyncioTestCase):
     async def test_favorites_ignore_claimed_username(self):
         obj = NS(bot=NS(_jv_data={'favorites': {'victim': [{'id': 'private'}], 'alice': [{'id': 'mine'}]}}),
                  _authenticate=lambda req: result(True), _favorite_owner=lambda req: result('alice'))
-        response = await remote('_api_user_get_favorites')(obj, NS(query={'username': 'victim'}))
+        response = await remote('_api_user_get_favorites')(obj, NS(query={'username': 'victim'}, headers={}))
         self.assertEqual(response.data['favorites'], [{'id': 'mine'}])
 
     async def test_favorite_writes_do_not_mirror_to_shared(self):
@@ -168,7 +168,7 @@ class SafetyTests(unittest.IsolatedAsyncioTestCase):
         obj = NS(bot=NS(_jv_data={'favorites': favs}), config=NS(favorites=ConfigValue()),
                  _authenticate=lambda req: result(True), _favorite_owner=lambda req: result('alice'))
         response = await remote('_api_user_favorite', time=NS(time=lambda: 1))(obj,
-            NS(json=lambda: result({'username': 'victim', 'track': {'id': 'mine'}})))
+            NS(headers={}, json=lambda: result({'username': 'victim', 'track': {'id': 'mine'}})))
         self.assertEqual(response.status, 200)
         self.assertEqual(favs['victim'], [{'id': 'private'}])
         self.assertEqual(favs['default'], [])
@@ -180,7 +180,8 @@ class SafetyTests(unittest.IsolatedAsyncioTestCase):
             response = NS(status=status, json=lambda: result(raw))
             session = NS(get=lambda *a, **kw: Context(response))
             method = remote('_favorite_owner', public_session=lambda: Context(session),
-                            aiohttp=NS(ClientTimeout=lambda **kw: None))
+                            aiohttp=NS(ClientTimeout=lambda **kw: None),
+                            account_headers=lambda token: {'Authorization': 'Bearer ' + token})
             req = NS(headers={'X-JuiceVault-Account-Token': 'account-secret'})
             if expected: self.assertEqual(await method(NS(), req), expected)
             else:
