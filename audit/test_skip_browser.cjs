@@ -9,14 +9,14 @@ wav.write('RIFF'); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8);
 wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22);
 wav.writeUInt32LE(8000,24); wav.writeUInt32LE(16000,28);
 wav.writeUInt16LE(2,32); wav.writeUInt16LE(16,34); wav.write('data',36); wav.writeUInt32LE(samples*2,40);
-let session = 1, started = Date.now(), buffering = false, socket;
+let session = 1, started = Date.now(), buffering = false, socket, positionBase = 3;
 const requests = [], errors = [];
 function snapshot() {
   return {guild:{id:'123',name:'Test room'},voice_channel:'Voice',is_running:true,
     is_playing:!buffering,is_paused:false,is_buffering:buffering,stream_ready:!buffering,
     playback_id:`session-${session}`,server_timestamp:Date.now()/1000,
     track:{id:'same-song',title:'Transition fixture',artist:'Test',length:'0:24',
-      duration_seconds:24,position_seconds:buffering?0:3+(Date.now()-started)/1000,effect_speed:1},
+      duration_seconds:24,position_seconds:buffering?0:positionBase+(Date.now()-started)/1000,effect_speed:1},
     queue_size:1,requested_size:0,volume:60,effect:'none',stats:{}};
 }
 function sendState() { socket.send(JSON.stringify({type:'state_update',data:snapshot()})); }
@@ -31,10 +31,17 @@ function sendState() { socket.send(JSON.stringify({type:'state_update',data:snap
         const message=JSON.parse(String(raw));
         if(message.action==='ping') ws.send(JSON.stringify({type:'pong',time:Date.now()/1000,client_time:message.client_time}));
         if(message.action==='skip') {
+          positionBase=3;
           const next=++session;
           buffering=true;
           sendState();
           setTimeout(()=>{if(session===next){buffering=false;started=Date.now();sendState()}},800);
+        }
+        if(message.action==='seek' || message.action==='seek_to') {
+          positionBase=Math.max(0,Math.min(23.75,message.action==='seek_to'?message.position:positionBase+(Date.now()-started)/1000+message.delta));
+          const next=++session;
+          buffering=true;sendState();
+          setTimeout(()=>{if(session===next){buffering=false;started=Date.now();sendState()}},200);
         }
         if(message.action==='resync') sendState();
       });
@@ -82,7 +89,22 @@ function sendState() { socket.send(JSON.stringify({type:'state_update',data:snap
     await page.waitForFunction(()=>!document.getElementById('liveAudio').paused && document.getElementById('liveAudio').currentTime>3.2);
     assert.ok(requests.length>before,'Resync must request fresh audio');
     assert.equal(await page.locator('#timeElapsed').textContent().then(t=>t==='0:00'),false);
+    await page.getByTitle('Forward 10s',{exact:true}).click();
+    await page.waitForFunction(()=>{
+      const audio=document.getElementById('liveAudio');
+      return audio.src.includes('p=session-5') && !audio.paused && audio.currentTime>13 && audio.currentTime<17;
+    });
+    await page.getByTitle('Rewind 10s',{exact:true}).click();
+    await page.waitForFunction(()=>{
+      const audio=document.getElementById('liveAudio');
+      return audio.src.includes('p=session-6') && !audio.paused && audio.currentTime>3 && audio.currentTime<7;
+    });
+    await page.evaluate(()=>action('seek_to',{position:18}));
+    await page.waitForFunction(()=>{
+      const audio=document.getElementById('liveAudio');
+      return audio.src.includes('p=session-7') && !audio.paused && audio.currentTime>=18 && audio.currentTime<21;
+    });
     assert.deepEqual(errors,[]);
-    console.log('PASS: real browser audio survives skip, repeated-song replay, rapid skips and resync');
+    console.log('PASS: real browser audio survives skip, repeated-song replay, rapid skips, resync, forward, rewind and absolute seeking');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exit(1)});

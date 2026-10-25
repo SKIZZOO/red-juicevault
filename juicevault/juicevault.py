@@ -1028,7 +1028,7 @@ class JuiceVault(commands.Cog):
             while not stop.is_set():
                 if self.tasks.get(gid) is not task:
                     return
-                if not self.queues.get(gid):
+                if not self.queues.get(gid) and not self.manual_queues.get(gid) and not seek.is_set():
                     try:
                         category = await self.config.guild(guild).category()
                         tracks = await self.fetch_tracks(category)
@@ -1066,7 +1066,7 @@ class JuiceVault(commands.Cog):
                     target = max(0.0, float(self.seek_targets.pop(gid, 0.0)))
                     current = self.current.get(gid)
                     if current:
-                        self.manual_queues.setdefault(gid, []).insert(0, dict(current, _jv_seek_copy=True, _cached_file=self.current_files.get(gid)))
+                        self.manual_queues.setdefault(gid, []).insert(0, dict(current, _jv_seek_copy=True, _resume_position=target, _cached_file=self.current_files.get(gid)))
                     self.play_positions[gid] = target
                     continue
                 if is_first_track:
@@ -1213,7 +1213,7 @@ class JuiceVault(commands.Cog):
                             pass
                     self.current_files.pop(gid, None)
                     self._remove_file(local_path)
-                    is_resumed_track = bool(track.get("_resume_position") is not None or track.get("_is_seek_copy"))
+                    is_resumed_track = bool(track.get("_resume_position") is not None or track.get("_jv_seek_copy"))
                     if is_resumed_track or source_type == "external":
                         t_title = self._track_text(track)
                         print(f"[JuiceVault] Failed starting '{t_title}': {exc}. Skipping to next track!")
@@ -1303,7 +1303,8 @@ class JuiceVault(commands.Cog):
                     target = max(0.0, target)
                     self.play_positions[gid] = target
                     if current:
-                        self.manual_queues.setdefault(gid, []).insert(0, dict(current, _jv_seek_copy=True, _cached_file=local_path))
+                        # The next playback worker reads its FFmpeg offset from the track itself.
+                        self.manual_queues.setdefault(gid, []).insert(0, dict(current, _jv_seek_copy=True, _resume_position=target, _cached_file=local_path))
                     continue
                 if explicit_skip:
                     skip.clear()
