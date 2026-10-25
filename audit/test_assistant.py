@@ -18,7 +18,9 @@ parse=ENV['parse_command'];execute=ENV['execute_command']
 
 class AssistantTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.guild=NS(id=1,voice_client=NS(is_playing=lambda:True,is_paused=lambda:False))
+        self.guild=NS(id=1,get_member=lambda uid:NS(display_name='Listener'),voice_client=NS(is_playing=lambda:True,is_paused=lambda:False))
+        ENV['search_archive']=AsyncMock(return_value=None)
+        ENV['search_youtube']=AsyncMock(return_value={'id':'youtube-song','title':'External song'})
         self.cog=NS(current={1:{'id':'abc','title':'Lucid Dreams'}},tasks={1:NS(done=lambda:False)},
             _request_seek=AsyncMock(return_value=30),_request_skip=AsyncMock(return_value=True),
             pause_playback=Mock(return_value=True),resume_playback=Mock(return_value=True),
@@ -36,6 +38,141 @@ class AssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(parse("don't rewind")['action'],'reply')
         self.assertIsNone(parse('pause then skip'))
         self.assertEqual(parse('use bass boost')['effect'],'bass')
+    def test_favorite_and_volume_phrases_from_host_log(self):
+        for phrase in ('play my favorite music','shuffle my favorite music','play one of my favorite songs',
+                       'play one of my fav songs','playone of my favorite songs','play a random song from my favorites'):
+            self.assertEqual(parse(phrase)['action'],'favorites',phrase)
+        self.assertEqual(parse('play one of my favorite songs')['item'],'random')
+        self.assertEqual(parse('shuffle my favorite music')['item'],'all')
+        self.assertEqual(parse('turn up the volume to 20%'),{'action':'volume','value':20})
+        self.assertEqual(parse('turn down the volume to fifty percent'),{'action':'volume','value':50})
+        for phrase in ('search youtube for missing song','play missing song on youtube','play from youtube missing song'):
+            self.assertEqual(parse(phrase),{'action':'youtube','query':'missing song'})
+
+    async def test_single_skip_is_short_and_never_prompts(self):
+        self.cog.queues[1]=[{'id':str(i)} for i in range(10)]
+        answer=await execute(self.cog,self.guild,parse('skip'),discord_user_id=42)
+        self.assertEqual(answer['message'],'Skip.')
+        self.assertNotIn('confirmation',answer)
+        self.cog._request_skip.assert_awaited_once_with(1,1)
+
+    async def test_multiple_skips_require_same_speaker_confirmation_once(self):
+        prompt=await execute(self.cog,self.guild,parse('skip ten songs'),discord_user_id=42)
+        self.assertTrue(prompt['confirmation']);self.cog._request_skip.assert_not_called()
+        other=await execute(self.cog,self.guild,parse('yes'),discord_user_id=99)
+        self.assertFalse(other['ok']);self.cog._request_skip.assert_not_called()
+        answers=await asyncio.gather(*(execute(self.cog,self.guild,parse('yes'),discord_user_id=42) for _ in range(2)))
+        self.assertEqual(sum(answer['ok'] for answer in answers),1)
+        self.cog._request_skip.assert_awaited_once_with(1,10)
+
+    async def test_no_and_expired_or_changed_playback_do_not_skip(self):
+        for reason in ('no','expired','track_changed','new_command'):
+            await execute(self.cog,self.guild,parse('skip ten songs'),discord_user_id=42)
+            if reason=='no':await execute(self.cog,self.guild,parse('no'),discord_user_id=42)
+            elif reason=='expired':next(iter(self.cog._assistant_confirmations.values()))['expires']=0
+            elif reason=='track_changed':self.cog.current[1]={'id':'new-song'}
+            else:await execute(self.cog,self.guild,parse('status'),discord_user_id=42)
+            self.assertFalse((await execute(self.cog,self.guild,parse('yes'),discord_user_id=42))['ok'])
+        self.cog._request_skip.assert_not_called()
+
+    async def test_web_confirmation_isolated_by_client_and_account(self):
+        session='a'*32
+        prompt=await execute(self.cog,self.guild,parse('skip ten songs'),confirmation_session=session,account_token='alice')
+        self.assertTrue(prompt['confirmation'])
+        for options in ({'confirmation_session':'b'*32,'account_token':'alice'},
+                        {'confirmation_session':session,'account_token':'bob'}):
+            self.assertFalse((await execute(self.cog,self.guild,parse('yes'),**options))['ok'])
+        self.cog._request_skip.assert_not_called()
+        await execute(self.cog,self.guild,parse('yes'),confirmation_session=session,account_token='alice')
+        self.cog._request_skip.assert_awaited_once_with(1,10)
+
+    async def test_archive_miss_never_searches_youtube_without_consent(self):
+        prompt=await execute(self.cog,self.guild,parse('play missing song'),discord_user_id=42)
+        self.assertTrue(prompt['confirmation']);self.assertIn('YouTube',prompt['message'])
+        ENV['search_youtube'].assert_not_called();self.cog._request_skip.assert_not_called()
+        await execute(self.cog,self.guild,parse('no'),discord_user_id=42)
+        await execute(self.cog,self.guild,parse('yes'),discord_user_id=42)
+        ENV['search_youtube'].assert_not_called()
+        await execute(self.cog,self.guild,parse('play missing song'),discord_user_id=42)
+        await execute(self.cog,self.guild,parse('yes'),discord_user_id=42)
+        ENV['search_youtube'].assert_awaited_once_with('missing song')
+        self.assertEqual(self.cog.manual_queues[1][0]['id'],'youtube-song')
+
+    async def test_explicit_youtube_and_archive_hits(self):
+        await execute(self.cog,self.guild,parse('search youtube for requested song'),discord_user_id=42)
+        ENV['search_youtube'].assert_awaited_once_with('requested song');ENV['search_archive'].assert_not_called()
+        ENV['search_archive'].return_value={'id':'archive-song','title':'Archive song'}
+        answer=await execute(self.cog,self.guild,parse('play archive song'),discord_user_id=42)
+        self.assertNotIn('confirmation',answer)
+        self.assertEqual(ENV['search_youtube'].await_count,1)
+
+    async def test_favorite_requests_never_use_search_providers(self):
+        self.cog._favorites_for_discord=AsyncMock(return_value=[{'id':'private-like','title':'Favorite'}])
+        answer=await execute(self.cog,self.guild,parse('play one of my favorite songs'),discord_user_id=42)
+        self.assertTrue(answer['ok']);self.assertEqual(self.cog.manual_queues[1][0]['id'],'private-like')
+        ENV['search_archive'].assert_not_called();ENV['search_youtube'].assert_not_called()
+        self.cog._favorites_for_discord.return_value=[]
+        answer=await execute(self.cog,self.guild,parse('play my favorite music'),discord_user_id=42)
+        self.assertFalse(answer['ok']);ENV['search_youtube'].assert_not_called()
+
+    async def test_actual_discord_dispatch_routes_favorites_and_followup_yes(self):
+        import threading
+        tree=ast.parse((ROOT/'juicevault/voice_recognition.py').read_text(encoding='utf-8'))
+        fn=next(node for node in ast.walk(tree) if isinstance(node,ast.AsyncFunctionDef) and node.name=='_transcribe_and_dispatch')
+        fn.decorator_list=[]
+        class RemoveRelativeImports(ast.NodeTransformer):
+            def visit_ImportFrom(self,node):return None if node.level else node
+        fn=RemoveRelativeImports().visit(fn)
+        speech=AsyncMock();transcribe=AsyncMock(return_value=('Garmin play my favorite music','en-US'))
+        env={**ENV,'asyncio':asyncio,'time':time,'parse_command':parse,'execute_command':execute,
+             '_normalize_speech':lambda text:text.lower(),'_calculate_rms':lambda pcm:1000,
+             '_get_groq_api_key':AsyncMock(return_value=None),'_LOCAL_WHISPER_MODEL':None,'_LOCAL_WHISPER_TRIED':True,
+             'get_learned_wake_words':AsyncMock(return_value={'garmin'}),'get_guild_persona':AsyncMock(return_value='natural'),
+             '_match_wake_word':lambda text,custom:(text.startswith('garmin '),text.removeprefix('garmin '),'garmin'),
+             'speak_in_voice':speech}
+        exec(compile(ast.fix_missing_locations(ast.Module(body=[fn],type_ignores=[])),'dispatch','exec'),env)
+        sink=NS(cog=self.cog,guild_id=1,bot=NS(get_guild=lambda gid:self.guild),_wake_windows={},_lock=threading.Lock(),
+                _is_locked_to_other=lambda uid:False,_downsample_to_16k_mono=lambda pcm:pcm,_recognize_speech_google=transcribe,
+                _recognize_speech_ai=transcribe,_lock_session=Mock(),_unlock_session=Mock(),_notify=AsyncMock())
+        self.cog._favorites_for_discord=AsyncMock(return_value=[{'id':'like','title':'Liked song'}])
+        await env['_transcribe_and_dispatch'](sink,42,b'pcm')
+        self.assertEqual(self.cog.manual_queues[1][0]['id'],'like');ENV['search_youtube'].assert_not_called()
+        self.cog._request_skip.reset_mock()
+        transcribe.return_value=('Garmin skip ten songs','en-US')
+        await env['_transcribe_and_dispatch'](sink,42,b'pcm');self.cog._request_skip.assert_not_called()
+        transcribe.return_value=('yes','en-US')
+        await env['_transcribe_and_dispatch'](sink,42,b'pcm')
+        self.cog._request_skip.assert_awaited_once_with(1,10)
+        await asyncio.sleep(0)
+
+    def test_wake_phrases_and_chatter_from_host_log(self):
+        import unicodedata
+        env={'re':re,'unicodedata':unicodedata}
+        for name in ('_resolve_command_phonetics','_normalize_speech','_levenshtein'):
+            env[name]=extracted('voice_recognition.py',name,env)
+        # Recursive distance matching uses its own global name.
+        env['_levenshtein'].__globals__['_levenshtein']=env['_levenshtein']
+        tree=ast.parse((ROOT/'juicevault/voice_recognition.py').read_text(encoding='utf-8'))
+        for node in tree.body:
+            if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id in ('_MULTI_WORD_WAKE_REGEX','_SINGLE_WORD_WAKE_REGEX') for t in node.targets):
+                exec(compile(ast.Module(body=[node],type_ignores=[]),'wake-patterns','exec'),env)
+        match=extracted('voice_recognition.py','_match_wake_word',env)
+        for phrase,command in [("Okay, gotta mean skip.",'skip'),("Hey, God, I'm in skip.",'skip'),
+            ('got me and play one of my favorite songs.','play one of my favorite songs'),
+            ("No! I'm not sure if I can. Okay. Garmin, skip.",'skip')]:
+            found,actual,_=match(phrase,set());self.assertTrue(found,phrase);self.assertEqual(actual,command)
+        self.assertFalse(match('you got me and the other person confused',set())[0])
+
+    async def test_youtube_lookup_disables_other_provider_fallback(self):
+        import sys
+        from unittest.mock import patch
+        lookup=Mock(return_value={'id':'youtube-song','title':'Requested song'})
+        fn=extracted('assistant.py','search_youtube',dict(asyncio=asyncio,__name__='fixture.assistant',__package__='fixture'))
+        with patch.dict(sys.modules,{'fixture.external_search_patch':NS(_extract_search=lookup)}):
+            result=await fn('requested song')
+        self.assertEqual(result['id'],'youtube-song')
+        lookup.assert_called_once_with('requested song',skip_sources=('SoundCloud','Bandcamp'),max_playlist_items=1)
+
     async def test_duration_never_skips_tracks(self):
         reply=await execute(self.cog,self.guild,parse('skip ten seconds'))
         self.assertTrue(reply['ok']);self.cog._request_seek.assert_awaited_once_with(1,delta=10)
@@ -73,7 +210,7 @@ class AssistantTests(unittest.IsolatedAsyncioTestCase):
         server._get_main_cog=lambda:self.cog;server.broadcast_state=AsyncMock()
         req.headers={'X-JuiceVault-Account-Token':'alice'}
         self.assertTrue((await handler(server,req)).data['ok'])
-        self.assertEqual(run.await_args.kwargs,{'account_token':'alice'})
+        self.assertEqual(run.await_args.kwargs,{'account_token':'alice','confirmation_session':''})
         req.json.return_value={'text':'x'*501}
         self.assertEqual((await handler(server,req)).status,400)
     async def test_endpoint_failure_has_reply(self):

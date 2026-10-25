@@ -1874,13 +1874,12 @@ class JuiceVaultWebRemote:
         text = data.get("text") if isinstance(data, dict) else None
         if not isinstance(text, str) or not text.strip() or len(text) > 500:
             return web.json_response({"error": "Enter a command of 1 to 500 characters."}, status=400)
-        intent = parse_command(text)
-        if intent is None:
-            return web.json_response({"ok": False, "message": "I did not understand that request. " + HELP})
+        intent = parse_command(text) or {"action": "reply", "message": "I did not understand that request. " + HELP}
         try:
             # Identity comes exclusively from the verified account token, never a body user ID.
             result = await asyncio.wait_for(execute_command(main, guild, intent,
-                account_token=request.headers.get("X-JuiceVault-Account-Token", "")), timeout=20)
+                account_token=request.headers.get("X-JuiceVault-Account-Token", ""),
+                confirmation_session=request.headers.get("X-JuiceVault-Assistant-Session", "")), timeout=20)
         except AccountError as error:
             return self._account_error(error)
         except asyncio.TimeoutError:

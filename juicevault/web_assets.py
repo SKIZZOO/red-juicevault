@@ -4985,6 +4985,10 @@ HTML_INDEX = """<!DOCTYPE html>
       </div>
       <p style="color:var(--text-sub);font-size:13px;line-height:1.6;">Your music, in your words. Type a request or enable your microphone and say “Garmin” followed by a command.</p>
       <div id="assistantReply" role="status" aria-live="polite" style="padding:18px;border-radius:14px;background:var(--accent-muted,#291e3c);line-height:1.6;margin:20px 0;">Ready when you are. Try “rewind twenty seconds” or “what is playing?”</div>
+      <div id="assistantDecision" style="display:none;gap:8px;margin-bottom:16px;">
+        <button class="btn-kinetic btn-flat" onclick="executeVoiceCommand('yes')">Yes, continue</button>
+        <button class="btn-kinetic btn-flat" onclick="executeVoiceCommand('no')">No, cancel</button>
+      </div>
       <form onsubmit="event.preventDefault();executeVoiceCommand(document.getElementById('assistantInput').value);" style="display:flex;gap:8px;">
         <input id="assistantInput" aria-label="Command for Garmin" placeholder="Ask Garmin to…" maxlength="500" required autocomplete="off" style="min-width:0;flex:1;background:#101016;color:var(--text-main,#fff);border:1px solid var(--border,#393047);border-radius:12px;padding:13px;font:inherit;">
         <button id="assistantSend" class="btn-kinetic" type="submit" style="padding:12px 16px;background:var(--accent);color:#fff;border:0;border-radius:12px;font:inherit;font-weight:600;cursor:pointer;">Send</button>
@@ -10479,6 +10483,7 @@ HTML_INDEX = """<!DOCTYPE html>
         closeAssistant(); document.getElementById('voiceCmdBtn').focus();
       }
     });
+    const assistantClientId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
     let assistantBusy = false;
     async function executeVoiceCommand(text) {
       const command = String(text || '').trim();
@@ -10490,16 +10495,21 @@ HTML_INDEX = """<!DOCTYPE html>
       if (!command) { feedback('Enter a command or enable the microphone to speak.'); return; }
       if (assistantBusy) { showToast('Garmin is finishing your previous command.'); return; }
       assistantBusy = true;
+      document.getElementById('assistantDecision').style.display = 'none';
       document.getElementById('assistantSend').disabled = true;
       feedback('Working on “' + command + '”…');
       const controller = new AbortController();
       const deadline = setTimeout(() => controller.abort(), 25000);
       try {
         const data = await accountFetch('/api/voice/command', {
-          method:'POST', headers:{'Content-Type':'application/json'},
+          method:'POST', headers:{'Content-Type':'application/json','X-JuiceVault-Assistant-Session':assistantClientId},
           body:JSON.stringify({text:command}), signal:controller.signal
         });
         feedback(data.message || 'No reply was received. Check the bot connection and try again.');
+        if (data.confirmation) {
+          document.getElementById('assistantDecision').style.display = 'flex';
+          voiceWakeActiveUntil = Date.now() + 60000;
+        } else voiceWakeActiveUntil = 0;
         if (data.needs_account) openUserModal();
         if (data.library_changed) refreshJuiceVaultLikes().catch(() => {});
         if (data.ok && /^(?:garmin[, ]+)?(?:resync|sync|reconnect)$/i.test(command)) triggerManualResync();

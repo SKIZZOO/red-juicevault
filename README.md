@@ -171,14 +171,21 @@ Open **Garmin** on the web player to type a request or enable the microphone. Fo
 | --- | --- |
 | “Can you pause the music please?” | Pauses the current player and confirms the result |
 | “Skip ten seconds” / “go back twenty seconds” | Seeks within the current song |
-| “Skip ten songs” | Advances the queue by ten tracks |
+| “Skip ten songs” | Asks for confirmation, then advances the queue by ten tracks after your yes |
 | “Jump to one minute and thirty seconds” | Seeks to 1:30 |
 | “Set volume to fifty percent” | Sets the server's playback volume |
 | “What is playing?” | Reads the current song |
-| “Play Righteous” | Finds a song in the archive; Discord can fall back to YouTube |
+| “Play Righteous” | Searches the archive; asks before searching YouTube if no match is found |
 | “Save this song” / “remove this song from favorites” | Sets the favorite state for your account |
+| “Play one of my favorite songs” | Chooses one song from your connected account or local favorites |
+| “Shuffle my favorite music” | Shuffles and queues your liked songs |
 | “Play all my favorites” | Queues your liked songs |
+| “Search YouTube for Righteous” | Explicitly requests a YouTube search |
 | “Help” | Lists supported requests |
+
+Single-song skips reply “Skip.” Only requests to skip several songs require confirmation. Say **yes** or **no** within 60 seconds; website users can also use the confirmation buttons. The confirmation belongs to the same Discord speaker or browser/account session, is used once, and a multi-song skip is cancelled if the current song changes while Garmin waits. A new command replaces your pending request.
+
+YouTube searches run only when explicitly requested or after you agree to the archive-miss prompt. Favorite requests never fall back to YouTube, including when your favorites are empty or your account is unavailable.
 
 Ambiguous requests such as “skip ten” ask you to include **tracks** or **seconds**. Unsupported or combined commands receive guidance instead of triggering a partial substring match. Garmin is a music assistant, not a general chat model. Typed commands do not require a speech provider or a new paid AI service. See [assistant reliability notes](audit/ASSISTANT_FIX.md) for implementation and test limits.
 
