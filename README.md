@@ -207,9 +207,11 @@ Ambiguous requests such as “skip ten” ask you to include **tracks** or **sec
 
 ### Web Remote & Network Tunneling
 
-All commands in this group and the Remote panel button require the bot owner.
-The controller token grants access to every guild served by this bot; keep it private.
-Pairing links and token displays are delivered by direct message. The first load after
+Server members can click **Remote** on the Discord player for a private, server-only controller link, or run `[p]jv remote` to receive it by DM. Members can control playback, queue songs, change audio effects and use Listen Together in that server. If DMs are blocked, use the Remote button instead.
+
+Member links expire after **12 hours**, on a full bot restart, when replaced by a new link for that member/server, or when the owner rotates the controller credential. Membership is rechecked on requests and WebSocket traffic; leaving the server invalidates access. Links are bearer credentials, so keep them private. They cannot select or control another bot server. Personal favorites still use the member's own connected juice.v account.
+
+Bot owners keep the global controller. All `jv remote` configuration subcommands (tokens, URL, port, tunnel, HTTPS and restart) remain owner-only. The owner's controller token grants access to every guild served by this bot; keep it private. Owner pairing links and token displays are delivered by direct message. The first load after
 the security update rotates the old token once and requires pairing again. QR generation
 through third-party services has been removed.
 
@@ -227,7 +229,7 @@ See [the refresh and security notes](audit/REMOTE_REFRESH.md) for validation and
 remaining aiohttp runtime advisories; this cog does not override Red's pinned packages.
 
 ```text
-[p]jv remote                             Privately receive the remote URL and token
+[p]jv remote                             Privately receive a server controller (members) or global controller (owner)
 [p]jv remote url <https://domain>        Bind custom domain address (e.g. https://remote.juicevault.space)
 [p]jv remote tunnel token <token>        Start persistent Cloudflare Named Tunnel via token
 [p]jv remote tunnel                      Spin up free 1-click Cloudflare Quick Tunnel (*.trycloudflare.com)

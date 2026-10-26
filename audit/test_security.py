@@ -72,13 +72,13 @@ class SafetyTests(unittest.IsolatedAsyncioTestCase):
         for node in ast.walk(tree):
             if not isinstance(node, ast.AsyncFunctionDef): continue
             decorators = [ast.unparse(d) for d in node.decorator_list]
-            if node.name == 'remote' or any(d.startswith('remote.command(') for d in decorators):
+            if any(d.startswith('remote.command(') for d in decorators):
                 self.assertIn('commands.is_owner()', decorators, node.name)
 
-    async def test_pairing_button_denies_non_owner(self):
+    async def test_pairing_button_denies_non_guild_context(self):
         sent = []
-        obj = NS(panel=NS(bot=NS(is_owner=lambda user: result(False))))
-        interaction = NS(user=object(), response=NS(send_message=lambda *a, **kw: result(sent.append((a, kw)))))
+        obj = NS(guild_id=1,panel=NS(bot=NS(is_owner=lambda user: result(False))))
+        interaction = NS(guild=None,user=object(), response=NS(send_message=lambda *a, **kw: result(sent.append((a, kw)))))
         await remote('_remote_button_callback', discord=NS(Interaction=object))(obj, interaction)
         self.assertTrue(sent[0][1]['ephemeral'])
 

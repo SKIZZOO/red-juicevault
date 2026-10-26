@@ -10,6 +10,7 @@ _submodules = [
     "network_safety",
     "account_client",
     "account_bridge",
+    "member_access",
     "assistant",
     "browser_voice",
     "web_assets",

@@ -29,6 +29,7 @@ from redbot.core.data_manager import cog_data_path
 
 from .network_safety import public_session, validate_media_url, validate_external_url
 
+from .member_access import MemberControllers, member_target_allowed
 from .browser_voice import MAX_AUDIO_BYTES, transcribe_audio
 from .assistant import HELP, parse_command, execute_command
 from .account_bridge import AccountBridge
@@ -128,6 +129,7 @@ class JuiceVaultWebRemote:
         self._vc_session_start = self.bot._jv_data.setdefault("vc_session_start", {})
         self._today_ips = self.bot._jv_data.setdefault("today_ips", set())
         self._recent_view_ips = {}
+        self.member_controllers = MemberControllers(self.bot)
         self.account_bridge = AccountBridge(self.config, self.bot._jv_data.setdefault("account_bridge_runtime", {}))
         self._current_day = None
         self._stats_dirty = False
@@ -1038,6 +1040,9 @@ class JuiceVaultWebRemote:
         return response
 
     async def revoke_clients(self):
+        controllers = getattr(self, "member_controllers", None)
+        if controllers:
+            controllers.tokens.clear()
         for ws in list(self.ws_clients):
             await ws.close(code=1008, message=b"Credentials changed; reconnect")
         self.ws_clients.clear()
@@ -1045,7 +1050,8 @@ class JuiceVaultWebRemote:
     async def _favorite_owner(self, request):
         account_token = request.headers.get("X-JuiceVault-Account-Token", "").strip()
         if not account_token:
-            return "default"
+            scope = getattr(request, "_jv_member_controller", None)
+            return str(scope["user_id"]) if scope else "default"
         try:
             async with public_session() as session:
                 async with session.get(
@@ -1089,6 +1095,14 @@ class JuiceVaultWebRemote:
             token = request.headers.get("X-JuiceVault-Token", "").strip()
 
         if token and secrets.compare_digest(str(token).encode("utf-8"), str(expected_token).encode("utf-8")):
+            request._jv_member_controller = None
+            request._jv_controller_token = token
+            return True
+        controllers = getattr(self, 'member_controllers', None)
+        scope = await controllers.authorize(token, expected_token) if controllers else None
+        if scope and member_target_allowed(request, scope):
+            request._jv_member_controller = scope
+            request._jv_controller_token = token
             return True
         return False
 
@@ -1097,6 +1111,12 @@ class JuiceVaultWebRemote:
         main = self._get_main_cog()
         if not main:
             return None
+
+        scope = getattr(request, '_jv_member_controller', None) if request is not None else None
+        if scope:
+            if not member_target_allowed(request, scope, target_id):
+                return None
+            return self.bot.get_guild(scope['guild_id'])
 
         # 1. Explicit target_id argument (e.g. user selected specific server in UI)
         if target_id is not None:
@@ -1276,6 +1296,11 @@ class JuiceVaultWebRemote:
             state = await self._get_player_state(guild)
             message = json.dumps({"type": "state_update", "data": state})
             for ws in list(self.ws_clients):
+                member_request = getattr(ws, '_member_request', None)
+                if member_request is not None and not await self._authenticate(member_request):
+                    await ws.close(code=1008, message=b'Member access expired; reopen Remote in Discord')
+                    self.ws_clients.discard(ws)
+                    continue
                 client_gid = getattr(ws, "_guild_id", None)
                 if client_gid is None or str(client_gid) == str(target_gid) or len(self.bot.guilds) <= 1:
                     try:
@@ -1284,6 +1309,11 @@ class JuiceVaultWebRemote:
                         self.ws_clients.discard(ws)
         else:
             for ws in list(self.ws_clients):
+                member_request = getattr(ws, '_member_request', None)
+                if member_request is not None and not await self._authenticate(member_request):
+                    await ws.close(code=1008, message=b'Member access expired; reopen Remote in Discord')
+                    self.ws_clients.discard(ws)
+                    continue
                 client_gid = getattr(ws, "_guild_id", None)
                 target_g = None
                 if client_gid:
@@ -1357,6 +1387,7 @@ class JuiceVaultWebRemote:
 
         guild = self._resolve_guild(request)
         ws._guild_id = guild.id if guild else None
+        ws._member_request = request if getattr(request, "_jv_member_controller", None) else None
         self.ws_clients.add(ws)
 
         if guild:
@@ -1374,6 +1405,10 @@ class JuiceVaultWebRemote:
                         action_name = data.get("action") or data.get("type")
                         if action_name == "ping":
                             await ws.send_str(json.dumps({"type": "pong", "time": time.time(), "client_time": data.get("client_time")}))
+                            continue
+
+                        if getattr(request, '_jv_member_controller', None) and action_name == 'playfav':
+                            await ws.send_str(json.dumps({'type': 'toast', 'message': 'Use your account favorites panel for personal liked songs.'}))
                             continue
 
                         # Multi-server switcher dynamic action
@@ -1670,7 +1705,10 @@ class JuiceVaultWebRemote:
             return web.json_response({"error": "Unauthorized"}, status=401)
         main = self._get_main_cog()
         guilds = []
+        scope = getattr(request, "_jv_member_controller", None)
         for g in self.bot.guilds:
+            if scope and g.id != scope["guild_id"]:
+                continue
             guilds.append({
                 "id": str(g.id),
                 "name": g.name,
@@ -2380,8 +2418,11 @@ class JuiceVaultWebRemote:
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
         base = (await self.get_remote_url(with_token=False)).rstrip("/")
-        token = await self.config.token()
+        token = getattr(request, '_jv_controller_token', '')
+        scope = getattr(request, '_jv_member_controller', None)
         t = f"?token={quote(token)}"
+        if scope:
+            t += f"&guild_id={scope['guild_id']}"
         return web.json_response({
             "shortcuts": [
                 {"name": "Toggle Play/Pause", "url": f"{base}/api/playback/toggle{t}"},
@@ -2621,9 +2662,30 @@ class JuiceVaultWebRemote:
         )
 
 
+    async def controller_url(self, guild, user):
+        if await self.bot.is_owner(user):
+            url = await self.get_remote_url(with_token=True)
+            if guild:
+                url += ('&' if '?' in url else '?') + 'guild_id=' + str(guild.id)
+            return url, True
+        if guild is None:
+            raise ValueError('Open Remote from the player panel in your server.')
+        token = await self.member_controllers.issue(guild.id, user.id, await self.config.token())
+        base = (await self.get_remote_url(with_token=False)).rstrip('/')
+        return f"{base}/?token={quote(token)}&guild_id={guild.id}", False
+
     async def send_remote_embed(self, ctx):
         if not await self.bot.is_owner(ctx.author):
-            await ctx.send("The global controller is restricted to the bot owner.")
+            try:
+                url, _ = await self.controller_url(ctx.guild, ctx.author)
+                embed = discord.Embed(title='Your server music controller',
+                    description=f'[Open JuiceVault Remote]({url})\n\nControls only this server. This personal link expires in 12 hours; keep it private.')
+                await ctx.author.send(embed=embed)
+                await ctx.send('Sent your server music controller in a DM.')
+            except ValueError as error:
+                await ctx.send(str(error))
+            except discord.Forbidden:
+                await ctx.send('I could not DM you. Use the Remote button on the music panel for a private link.')
             return
         token = await self.config.token()
         port = await self.config.port()
@@ -3074,30 +3136,25 @@ def patch_web_remote(JuiceVault, JuiceVaultUI):
 
     # 3. Add ephemeral '📱 Remote' button callback to JuiceVaultPanelView
     async def _remote_button_callback(self, interaction: discord.Interaction):
-        if not await self.panel.bot.is_owner(interaction.user):
-            await interaction.response.send_message("The global controller is restricted to the bot owner.", ephemeral=True)
+        guild = getattr(interaction, 'guild', None)
+        if not guild or guild.id != self.guild_id:
+            await interaction.response.send_message('Open Remote from the player panel in your server.', ephemeral=True)
             return
         cog = self.panel.bot.get_cog("JuiceVault")
-        if not cog or not hasattr(cog, "web_remote"):
-            await interaction.response.send_message("Web Remote is not available.", ephemeral=True)
+        if not cog or not getattr(cog, 'web_remote', None):
+            await interaction.response.send_message('Web Remote is not available.', ephemeral=True)
             return
-
-        remote = cog.web_remote
-        url = await remote.get_remote_url(with_token=True)
-        token = await remote.config.token()
-
-        embed = discord.Embed(
-            title="📱 JuiceVault Mobile Web Remote",
-            description=(
-                f"Tap the link below to open the controller on your phone:\n\n"
-                f"🔗 [**Open JuiceVault Phone Controller**]({url})\n\n"
-                f"*(This message is private to you)*"
-            ),
-            color=self.panel.PANEL_COLOR,
-        )
-        embed.add_field(name="🔑 Auth Token", value=f"`{token}`", inline=True)
-        embed.add_field(name="💡 Add to Home Screen", value="Tap 'Add to Home Screen' in Safari or Chrome for a full-screen app!", inline=False)
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            url, owner = await cog.web_remote.controller_url(guild, interaction.user)
+        except ValueError as error:
+            await interaction.followup.send(str(error), ephemeral=True)
+            return
+        embed = discord.Embed(title='JuiceVault music controller',
+            description=f'[Open JuiceVault Remote]({url})', color=self.panel.PANEL_COLOR)
+        embed.add_field(name='Access', value='All bot servers (owner)' if owner else f'{guild.name} only · expires in 12 hours', inline=False)
+        embed.set_footer(text='This link is private. Reopen Remote in Discord if it expires.')
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
     JuiceVaultPanelView._remote = _remote_button_callback
 

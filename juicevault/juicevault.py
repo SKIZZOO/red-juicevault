@@ -2522,9 +2522,8 @@ class JuiceVault(commands.Cog):
         await ctx.send("\n".join(lines))
 
     @jv.group(name="remote", aliases=["web", "phone"], invoke_without_command=True)
-    @commands.is_owner()
     async def remote(self, ctx):
-        """View your mobile phone web remote link and scannable QR code."""
+        """Privately receive your server music controller; bot-wide settings are owner-only."""
         if getattr(self, "web_remote", None):
             await self.web_remote.send_remote_embed(ctx)
         else:
