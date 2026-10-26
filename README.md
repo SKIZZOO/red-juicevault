@@ -1,7 +1,7 @@
 # Red JuiceVault
 
 <p align="center">
-  <img src="docs/icon-192.png" alt="JuiceVault Logo" width="96" height="96" />
+  <img src="juicevault/assets/icon-512.png" alt="JuiceVault Logo" width="96" height="96" />
 </p>
 
 <p align="center">
@@ -36,6 +36,16 @@ These are browser screenshots of the current application, captured with demo que
 Control playback, browse the queue, and manage requests from the same page.
 
 ![Desktop remote](docs/remote-desktop.jpg)
+
+### Pick a song from your playlists
+Open Library, choose a playlist, and use **Play** for an individual song or **+ Queue** to keep the current song playing. The open playlist checks juice.v every five seconds while this page is visible, and refreshes when you return to the page. Large lists show 100 songs at a time and can be filtered by song or artist.
+
+![Individual playlist songs](docs/playlist-songs.jpg)
+
+### Optional listening insights
+Use **Insights** in the top bar, or Settings → Appearance, to show or hide statistics. The display preference stays on your device; hiding it keeps server history intact. Open **View history** to choose a saved UTC day and see streaming duration, completed songs, visits, controls, queue requests, and hourly playback. Records save to the bot's Config every 15 seconds and at shutdown, and load again after a restart. An abrupt host failure can lose the last unsaved interval. Earlier versions used estimated baselines, so existing historical records are retained with a note rather than presented as newly verified measurements.
+
+![Saved listening history](docs/listening-history.jpg)
 
 ### Garmin assistant
 Type a command, tap Speak a command, or enable hands-free listening. Garmin reports what happened, asks for clarification when a request is ambiguous, and explains connection failures. Discord and browser controls share the same music command handler.

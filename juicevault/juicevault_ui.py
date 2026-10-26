@@ -291,7 +291,7 @@ class JuiceVaultUI(commands.Cog):
         return f"https://juicevault.xyz/?track={song_id}" if song_id else "https://juicevault.xyz/"
 
     async def _make_embed(self, guild_id):
-        main = self.bot.get_cog("JuiceVault"); embed = discord.Embed(color=self.PANEL_COLOR); embed.set_author(name="JUICEVAULT • LIVE", icon_url="https://api.juicevault.xyz/favicon.ico")
+        main = self.bot.get_cog("JuiceVault"); embed = discord.Embed(color=self.PANEL_COLOR); embed.set_author(name="JUICEVAULT • LIVE", icon_url="https://raw.githubusercontent.com/SKIZZOO/red-juicevault/main/juicevault/assets/icon-192.png")
         if main is None or guild_id not in main.tasks:
             embed.title = "Player Offline"; embed.description = "Press **Start** or use `4jv start` to begin playback."; embed.add_field(name="", value="**[JuiceVault Archive](https://juicevault.xyz/)** • **[made by SKIZZOO](https://sosocial.lol/ski)**", inline=False); return embed
         guild = self.bot.get_guild(guild_id); track = main.current.get(guild_id); queue_size = len(main.queues.get(guild_id, [])); requested_size = len(main.manual_queues.get(guild_id, [])); category = await main.config.guild(guild).category(); voice = guild.voice_client if guild else None

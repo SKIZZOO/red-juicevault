@@ -3180,6 +3180,47 @@ HTML_INDEX = """<!DOCTYPE html>
       #garminCopyBtn { justify-content:center; }
     }
   </style>
+
+  <style id="interface-refinement">
+    :root {--border:rgba(255,255,255,.09);--text-sub:#aba6b6;--text-muted:#9d96ac;}
+    [hidden] {display:none !important;}
+    body {background:#0d0b12;}
+    .dynamic-cover-bg {opacity:.24;}
+    .app-header {background:rgba(13,11,18,.96);box-shadow:none;}
+    .topbar-mark {border:0;background:none;object-fit:contain;box-shadow:none;flex-shrink:0;}
+    .ui-card,.card-player {box-shadow:0 12px 36px rgba(0,0,0,.16);}
+    .telemetry-dock,.insights-only {display:none;}
+    .telemetry-dock {cursor:pointer;}
+    .show-insights .insights-only {display:block;}
+    .show-insights .telemetry-dock {display:block;}
+    #insightsToggle[aria-pressed="true"] {color:var(--accent);border-color:var(--accent);}
+    .library-hint {color:var(--text-sub);font-size:.82rem;line-height:1.6;margin:0 0 16px;}
+    #jvPlaylistsCard {border-color:rgba(168,85,247,.25);}
+    .jv-playlist-card {background:rgba(255,255,255,.025);box-shadow:none;}
+    .jv-playlist-actions {flex-wrap:wrap;}
+    .playlist-detail-head {display:flex;align-items:center;gap:10px;margin:16px 0;}
+    .playlist-detail-head h3 {flex:1;min-width:0;overflow-wrap:anywhere;font-size:1rem;}
+    .playlist-filter {display:flex;flex-direction:column;gap:8px;font-size:.8rem;color:var(--text-sub);}
+    .playlist-filter input {width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.04);color:var(--text);}
+    #playlistSyncStatus,.insights-history p {color:var(--text-sub);font-size:.75rem;line-height:1.6;}
+    .playlist-song {display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--border);}
+    .playlist-song>div {flex:1;min-width:0;}
+    .playlist-song strong,.playlist-song small {display:block;overflow-wrap:anywhere;}
+    .playlist-song strong {font-size:.85rem;}.playlist-song small {margin-top:4px;font-size:.75rem;color:var(--text-sub);}
+    .playlist-song button,.jv-playlist-actions button {min-height:40px;}
+    .btn-primary {padding:10px 16px;border:1px solid transparent;border-radius:10px;background:var(--accent);color:#fff;font-size:.8rem;font-weight:600;}
+    .btn-primary:hover {background:#b675f5;}
+    button:disabled {cursor:wait;opacity:.55;}
+    input,textarea {user-select:text;}
+    .insights-history p,.day-summary {user-select:text;}
+
+    .insights-history {margin:18px 0;padding:16px;border:1px solid var(--border);border-radius:12px;}
+    .insights-history select {margin-left:8px;padding:9px;background:#201b2c;color:#eee;border-radius:8px;border:1px solid var(--border);}
+    .day-summary {margin-top:14px;line-height:1.8;font-size:.85rem;}
+    button:focus-visible,input:focus-visible,select:focus-visible {outline:2px solid #c4a3ff;outline-offset:3px;}
+    @media(max-width:600px){.playlist-song{flex-wrap:wrap;}.playlist-song>div{flex-basis:100%;}.playlist-detail-head{flex-wrap:wrap;}#insightsToggle{font-size:.72rem;padding:7px;}.header-meta{gap:5px;}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
+  </style>
 </head>
 <body>
   <div id="dynamicCoverBg" class="dynamic-cover-bg">
@@ -3193,7 +3234,7 @@ HTML_INDEX = """<!DOCTYPE html>
   <header class="app-header">
     <div class="topbar-inner">
       <div class="header-brand">
-        <div class="topbar-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="5" y="12" width="4" height="14" rx="2"/><rect x="14" y="6" width="4" height="20" rx="2"/><rect x="23" y="10" width="4" height="16" rx="2"/></svg></div>
+        <img class="topbar-mark" src="/icon-192.png" width="42" height="42" alt="JuiceVault">
         <div><div class="brand-title">JuiceVault<span class="brand-period">.</span></div><div class="topbar-caption">WEB REMOTE</div></div>
       </div>
     <div class="header-nav-wrap">
@@ -3227,6 +3268,7 @@ HTML_INDEX = """<!DOCTYPE html>
 
 
       <div class="header-meta">
+        <button class="status-badge" id="insightsToggle" type="button" aria-pressed="false" onclick="setTelemetryVisible(!telemetryVisible)">Insights</button>
         <div class="topbar-connection" role="status" aria-label="Bot connection"><span class="status-dot" id="connDot"></span><span id="connLabel">Connecting</span></div>
         <button class="status-badge topbar-server" id="guildBadge" onclick="openGuildModal()" title="Switch Discord server" aria-label="Switch Discord server"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span id="guildBadgeName">Select server</span><span class="topbar-chevron" aria-hidden="true">⌄</span></button>
         <button class="status-badge resync-btn" id="headerHelpBtn" onclick="openTutorialPopup('queue')" title="Help & guides" aria-label="Help and guides"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-1.2.6-1.8 1.1-1.8 2.3M12 17h.01"/></svg></button>
@@ -3296,7 +3338,7 @@ HTML_INDEX = """<!DOCTYPE html>
             <div class="player-visual-ambient" id="artAmbient"></div>
             <div class="cover-visualizer-aura" id="coverVisualizerAura"></div>
             <div class="player-visual" id="artContainer">
-              <img src="https://api.juicevault.xyz/favicon.ico" class="player-cover" id="coverImg" alt="Album Cover">
+              <img src="/icon-192.png" class="player-cover" id="coverImg" alt="Album Cover">
             </div>
           </div>
 
@@ -3439,7 +3481,7 @@ HTML_INDEX = """<!DOCTYPE html>
           </div>
 
           <!-- Studio Telemetry Dock -->
-          <div class="telemetry-dock" id="telemetryDock" onclick="openStatsModal()" title="Open detailed global telemetry and playback metrics">
+          <div class="telemetry-dock" id="telemetryDock" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStatsModal();}" onclick="openStatsModal()" title="Open saved listening insights">
             <div class="telemetry-dock-header">
               <div class="telemetry-dock-tag">
                 <div class="telemetry-live-bars">
@@ -3447,9 +3489,9 @@ HTML_INDEX = """<!DOCTYPE html>
                   <span class="tl-bar"></span>
                   <span class="tl-bar"></span>
                 </div>
-                <span>GLOBAL TELEMETRY</span>
+                <span>SERVER INSIGHTS</span>
               </div>
-              <span class="telemetry-dock-link">Live Metrics &rsaquo;</span>
+              <span class="telemetry-dock-link">View history &rsaquo;</span>
             </div>
             <div class="telemetry-dock-grid">
               <div class="telemetry-dock-tile tile-views">
@@ -3577,6 +3619,36 @@ HTML_INDEX = """<!DOCTYPE html>
 
         <!-- TAB: CATEGORIES -->
         <div class="tab-content" id="tab-categories">
+          <!-- JuiceVault.xyz Account Playlists & Liked Songs -->
+          <div class="ui-card" id="jvPlaylistsCard" style="margin-bottom:14px;">
+            <p class="library-hint">Open a playlist to pick a song, or shuffle the whole list. Plays on your selected Discord server.</p><div class="section-header">
+              <span class="section-title">
+                <svg class="icon-svg" style="color:#ec4899;" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                My JuiceVault.xyz Playlists &amp; Likes
+              </span>
+              <button class="btn-kinetic btn-flat" style="font-size:0.72rem; padding:4px 8px;" onclick="loadJuiceVaultPlaylists(true)">
+                <svg class="icon-svg" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span>Sync</span>
+              </button>
+            </div>
+            <div id="jvPlaylistsContent">
+              <div style="font-size:0.78rem; color:var(--text-sub); text-align:center; padding:16px 8px;">
+                Connect your JuiceVault.xyz account to access your personal playlists and liked songs.
+                <div style="margin-top:10px;">
+                  <button class="btn-kinetic btn-primary" style="padding:6px 14px; font-size:0.75rem;" onclick="openUserModal()">Connect Account</button>
+                </div>
+
+
+              </div>
+            </div>
+            <section id="playlistDetail" hidden aria-label="Playlist songs">
+              <div class="playlist-detail-head"><button class="btn-kinetic btn-flat" onclick="closePlaylistDetail()">← Playlists</button><h3 id="playlistDetailTitle">Songs</h3><button class="btn-kinetic btn-flat" onclick="refreshOpenPlaylist()">Refresh</button></div>
+              <label class="playlist-filter">Find in playlist<input id="playlistSongFilter" type="search" placeholder="Song or artist…" oninput="renderPlaylistSongs()"></label>
+              <p id="playlistSyncStatus" role="status" aria-live="polite"></p>
+              <div id="playlistSongList"></div><button id="playlistMore" class="btn-kinetic btn-flat" hidden onclick="playlistPageSize+=100;renderPlaylistSongs()">Show more songs</button>
+            </section>
+          </div>
+
           <!-- Active Library Banner -->
           <div class="ui-card" style="margin-bottom:14px; position:relative; overflow:hidden;">
             <div class="active-col-banner" id="activeColBanner">
@@ -3623,28 +3695,6 @@ HTML_INDEX = """<!DOCTYPE html>
               <!-- Populated dynamically by loadCategories() -->
             </div>
           </div>
-          <!-- JuiceVault.xyz Account Playlists & Liked Songs -->
-          <div class="ui-card" id="jvPlaylistsCard" style="margin-bottom:14px;">
-            <div class="section-header">
-              <span class="section-title">
-                <svg class="icon-svg" style="color:#ec4899;" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                My JuiceVault.xyz Playlists &amp; Likes
-              </span>
-              <button class="btn-kinetic btn-flat" style="font-size:0.72rem; padding:4px 8px;" onclick="loadJuiceVaultPlaylists(true)">
-                <svg class="icon-svg" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                <span>Sync</span>
-              </button>
-            </div>
-            <div id="jvPlaylistsContent">
-              <div style="font-size:0.78rem; color:var(--text-sub); text-align:center; padding:16px 8px;">
-                Connect your JuiceVault.xyz account to access your personal playlists and liked songs.
-                <div style="margin-top:10px;">
-                  <button class="btn-kinetic btn-primary" style="padding:6px 14px; font-size:0.75rem;" onclick="openUserModal()">Connect Account</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <!-- Collection Track Browser Card -->
           <div class="ui-card" id="colBrowserCard">
             <div class="section-header" style="flex-wrap:wrap; gap:10px;">
@@ -3734,17 +3784,17 @@ HTML_INDEX = """<!DOCTYPE html>
           </div>
 
           <!-- Telemetry & Daily Usage Full Card -->
-          <div class="ui-card" style="margin-bottom:14px; position:relative; overflow:hidden;">
+          <div class="ui-card insights-only" style="margin-bottom:14px; position:relative; overflow:hidden;">
             <div style="position:absolute; top:-40px; right:-40px; width:120px; height:120px; background:radial-gradient(circle, var(--accent-glow) 0%, transparent 70%); pointer-events:none; border-radius:50%; filter:blur(24px);"></div>
             <div class="section-header" style="margin-bottom:12px;">
               <span class="section-title">
                 <svg class="icon-svg" style="color:var(--accent);" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                Website Traffic &amp; Daily Usage
+                Listening insights
               </span>
               <span class="telemetry-live-pill"><span class="pulse-ring"></span>LIVE SYNC</span>
             </div>
             <p style="font-size: 0.78rem; color: var(--text-sub); margin-bottom: 14px; line-height: 1.45;">
-              Real-time telemetry showing remote visits, unique daily visitors, and 24/7 Discord audio streaming duration.
+              Your server’s measured playback and remote activity. Daily records are saved on the bot in UTC.
             </p>
 
             <div class="telemetry-grid">
@@ -3807,7 +3857,7 @@ HTML_INDEX = """<!DOCTYPE html>
               <div class="activity-bars-legend">
                 <span>00:00 UTC</span>
                 <span>Peak Streaming</span>
-                <span>Current Hour</span>
+                <span>23:00 UTC</span>
               </div>
             </div>
           </div>
@@ -4003,6 +4053,8 @@ HTML_INDEX = """<!DOCTYPE html>
                 Player appearance
               </div>
               <div class="settings-card">
+                <div class="setting-row"><div class="setting-info"><div class="setting-label">Show listening insights</div><div class="setting-desc">Show statistics below the player. Your server’s daily history stays saved when hidden.</div></div><div class="setting-action"><input type="checkbox" id="settingTelemetry" aria-label="Show listening insights" onchange="setTelemetryVisible(this.checked)"></div></div>
+
                 <div class="setting-row">
                   <div class="setting-info">
                     <div class="setting-label">Accent color</div>
@@ -4054,7 +4106,7 @@ HTML_INDEX = """<!DOCTYPE html>
                   </div>
                   <div class="setting-action">
                     <label class="switch-toggle">
-                      <input type="checkbox" id="settingAuroraToggle" aria-label="Animated background" checked onchange="setAuroraDefaultToggle(this.checked)">
+                      <input type="checkbox" id="settingAuroraToggle" aria-label="Animated background" onchange="setAuroraDefaultToggle(this.checked)">
                       <span class="switch-slider"></span>
                     </label>
                   </div>
@@ -4166,7 +4218,7 @@ HTML_INDEX = """<!DOCTYPE html>
   <div id="mobileMiniPlayer" class="mobile-mini-player" onclick="switchMobileNav('player')">
     <div class="mini-progress-line" id="miniProgressLine"></div>
     <div class="mini-player-left">
-      <img src="https://api.juicevault.xyz/favicon.ico" class="mini-player-thumb" id="miniThumb" alt="Cover">
+      <img src="/icon-192.png" class="mini-player-thumb" id="miniThumb" alt="Cover">
       <div class="mini-player-info">
         <div class="mini-player-title" id="miniTitle">Connecting…</div>
         <div class="mini-player-artist" id="miniArtist">Juice WRLD</div>
@@ -4219,8 +4271,7 @@ HTML_INDEX = """<!DOCTYPE html>
     <div class="sheet-panel">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
         <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-          <div class="brand-logo-disc" style="width:40px; height:40px; border-radius:10px;">
-            <svg class="icon-svg fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <div class="brand-logo-disc" style="width:40px; height:40px; border-radius:10px;"><img src="/icon-192.png" alt="JuiceVault" width="40" height="40" style="width:100%;height:100%;object-fit:contain;">
           </div>
           <div style="min-width:0;">
             <div id="modalTrackTitle" style="font-weight:700; font-size:0.95rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Track Title</div>
@@ -4350,8 +4401,7 @@ HTML_INDEX = """<!DOCTYPE html>
     <div class="sheet-panel" style="max-width:440px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <div style="display:flex; align-items:center; gap:10px;">
-          <div class="brand-logo-disc" style="width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg, #ec4899, #a855f7); display:flex; align-items:center; justify-content:center;">
-            <svg class="icon-svg" style="width:16px;height:16px;color:#fff;" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <div class="brand-logo-disc" style="width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg, #ec4899, #a855f7); display:flex; align-items:center; justify-content:center;"><img src="/icon-192.png" alt="JuiceVault" width="40" height="40" style="width:100%;height:100%;object-fit:contain;">
           </div>
           <div>
             <div style="font-weight:700; font-size:0.92rem; color:#fff;">Your juice.v account</div>
@@ -4366,7 +4416,7 @@ HTML_INDEX = """<!DOCTYPE html>
       <!-- Profile View (when logged in) -->
       <div id="userProfileView" style="display:none;">
         <div style="display:flex; align-items:center; gap:12px; padding:12px; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:var(--radius-md); margin-bottom:12px;">
-          <img id="userCardAvatar" src="https://api.juicevault.xyz/favicon.ico" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid var(--border-accent);" alt="Avatar">
+          <img id="userCardAvatar" src="/icon-192.png" style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid var(--border-accent);" alt="Avatar">
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <span id="userCardDisplayName" style="font-weight:700; font-size:0.95rem; color:#fff;">User</span>
@@ -4664,20 +4714,19 @@ HTML_INDEX = """<!DOCTYPE html>
   </div>
 
   <!-- Live Telemetry & Daily Usage Full Modal Sheet -->
-  <div class="sheet-backdrop" id="statsSheet" onclick="if(event.target===this) closeStatsModal()">
+  <div class="sheet-backdrop" id="statsSheet" role="dialog" aria-modal="true" aria-label="Listening insights" onkeydown="handleInsightsKey(event)" onclick="if(event.target===this) closeStatsModal()">
     <div class="sheet-panel" style="max-width:560px;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px;">
         <div style="display:flex; align-items:center; gap:12px;">
-          <div class="brand-logo-disc" style="width:40px; height:40px; border-radius:12px; background:linear-gradient(135deg, var(--accent), #7928ca); box-shadow:0 0 18px var(--accent-glow); display:flex; align-items:center; justify-content:center;">
-            <svg class="icon-svg" style="width:20px;height:20px;color:#fff;" viewBox="0 0 24 24"><path d="M4.93 4.93a10 10 0 0 1 14.14 0"/><path d="M7.76 7.76a6 6 0 0 1 8.48 0"/><circle cx="12" cy="12" r="2"/><path d="M12 14v8"/></svg>
+          <div class="brand-logo-disc" style="width:40px; height:40px; border-radius:12px; background:linear-gradient(135deg, var(--accent), #7928ca); box-shadow:0 0 18px var(--accent-glow); display:flex; align-items:center; justify-content:center;"><img src="/icon-192.png" alt="JuiceVault" width="40" height="40" style="width:100%;height:100%;object-fit:contain;">
           </div>
           <div>
             <div style="display:flex; align-items:center; gap:8px;">
-              <div style="font-weight:800; font-size:1.02rem; color:#fff;">Live Telemetry &amp; Daily Usage</div>
+              <div style="font-weight:800; font-size:1.02rem; color:#fff;">Listening insights</div>
               <span class="telemetry-live-pill"><span class="pulse-ring"></span>LIVE</span>
             </div>
             <div id="statsSubtitle" style="font-size:0.74rem; color:var(--text-sub); margin-top:2px;">
-              Real-time web traffic, unique visitors &amp; 24/7 stream statistics
+              Selected server · Saved UTC daily activity
             </div>
           </div>
         </div>
@@ -4738,23 +4787,24 @@ HTML_INDEX = """<!DOCTYPE html>
       </div>
 
       <!-- Activity Pulse Section -->
+      <section class="insights-history"><h3>Daily history</h3><p>Saved on the bot · UTC days · Select a day for its hourly activity.</p><label>Day <select id="insightsDay" onchange="renderTelemetryDay()"></select></label><div id="insightsDaySummary" class="day-summary"></div><p id="insightsHistoryNote"></p></section>
       <div class="telemetry-activity-section">
         <div class="t-act-header">
-          <span class="t-act-title">24h System Activity &amp; Hourly Heat</span>
+          <span class="t-act-title">Hourly playback</span>
           <span class="t-act-status" id="statsLastUpdated">Updated live</span>
         </div>
         <div class="activity-bars-grid" id="statsActivityBars"></div>
         <div class="activity-bars-legend">
           <span>00:00 UTC</span>
-          <span>Peak Usage</span>
-          <span>Current Hour</span>
+          <span>Relative to the busiest hour</span>
+          <span>23:00 UTC</span>
         </div>
       </div>
 
       <!-- Breakdown Details Card -->
       <div class="telemetry-breakdown-card">
         <div class="t-detail-row">
-          <span class="t-detail-label">Active Listeners / Sessions:</span>
+          <span class="t-detail-label">Connected remotes:</span>
           <span class="t-detail-value"><span class="status-dot"></span> <span id="statsWsCount">1</span> connected now</span>
         </div>
         <div class="t-detail-row">
@@ -4767,11 +4817,11 @@ HTML_INDEX = """<!DOCTYPE html>
         </div>
         <div class="t-detail-row">
           <span class="t-detail-label">Audio Pipeline:</span>
-          <span class="t-detail-value" style="color:var(--accent);">24/7 Lossless PCM • 1:1 Live Sync</span>
+          <span class="t-detail-value" style="color:var(--accent);">Original source · Synced to Discord</span>
         </div>
         <div class="t-detail-row">
           <span class="t-detail-label">Live Gateway:</span>
-          <span class="t-detail-value" style="color:var(--accent);">remote.juicevault.space</span>
+          <span class="t-detail-value" style="color:var(--accent);" id="statsGateway">Current host</span>
         </div>
       </div>
 
@@ -5043,7 +5093,7 @@ HTML_INDEX = """<!DOCTYPE html>
         if (btn) btn.classList.add('active');
       }
       if (tabId === 'queue') loadQueue();
-      if (tabId === 'categories') { loadCategories(); loadJuiceVaultPlaylists(); }
+      if (tabId === 'categories') { loadCategories(); loadJuiceVaultPlaylists(true); refreshOpenPlaylist(); }
       if (tabId === 'soundboard') loadSoundboard();
       if (tabId === 'shortcuts') renderShortcuts();
       if (tabId === 'settings') renderSettingsUI();
@@ -6099,8 +6149,8 @@ HTML_INDEX = """<!DOCTYPE html>
         artist: t.artist || 'Juice WRLD',
         album: 'JuiceVault • ' + (currentState.category_label || currentState.category || 'Archive'),
         artwork: [
-          { src: t.cover_url || 'https://api.juicevault.xyz/favicon.ico', sizes: '512x512', type: 'image/png' },
-          { src: t.cover_url || 'https://api.juicevault.xyz/favicon.ico', sizes: '192x192', type: 'image/png' }
+          { src: t.cover_url || '/icon-192.png', sizes: '512x512', type: 'image/png' },
+          { src: t.cover_url || '/icon-192.png', sizes: '192x192', type: 'image/png' }
         ]
       });
       navigator.mediaSession.playbackState = currentState.is_playing ? 'playing' : 'paused';
@@ -6145,7 +6195,7 @@ HTML_INDEX = """<!DOCTYPE html>
       if (roomStatus) roomStatus.textContent = state.is_buffering ? 'Changing tracks' : (state.is_playing ? 'Session live' : (state.is_paused ? 'Session paused' : 'Player ready'));
       lastStateReceivedTime = Date.now();
       try {
-        localStorage.setItem('jv_state_cache', JSON.stringify(state));
+        if (!window.jvLastCacheWrite || Date.now()-window.jvLastCacheWrite>5000) {localStorage.setItem('jv_state_cache', JSON.stringify(state));window.jvLastCacheWrite=Date.now();}
       } catch (e) {}
       document.getElementById('connDot').classList.remove('offline');
       document.getElementById('connLabel').innerText = 'Live';
@@ -6177,8 +6227,8 @@ HTML_INDEX = """<!DOCTYPE html>
       if (t) {
         document.getElementById('trackTitle').innerText = t.title || 'Untitled';
         document.getElementById('trackArtist').innerText = t.artist || 'Juice WRLD';
-        document.getElementById('coverImg').src = t.cover_url || 'https://api.juicevault.xyz/favicon.ico';
-        updateCoverArtBackground(t.cover_url || 'https://api.juicevault.xyz/favicon.ico');
+        document.getElementById('coverImg').src = t.cover_url || '/icon-192.png';
+        updateCoverArtBackground(t.cover_url || '/icon-192.png');
         document.getElementById('categoryBadge').innerText = t.is_soundboard ? 'SOUNDBOARD' : ((state.category_label || state.category || 'All').toUpperCase());
         document.getElementById('sourceBadge').innerText = t.is_soundboard ? 'MEME SOUND' : (t.is_external ? (t.source || 'External') : 'JuiceVault');
         document.getElementById('eqBadge').innerText = (state.effect || 'Flat').toUpperCase();
@@ -6271,7 +6321,7 @@ HTML_INDEX = """<!DOCTYPE html>
         const mIcon = document.getElementById('miniPlayIcon');
         if (mTitle) mTitle.innerText = t.title || 'Untitled';
         if (mArtist) mArtist.innerText = t.artist || 'Juice WRLD';
-        if (mThumb) mThumb.src = t.cover_url || 'https://api.juicevault.xyz/favicon.ico';
+        if (mThumb) mThumb.src = t.cover_url || '/icon-192.png';
         if (mIcon) {
           mIcon.innerHTML = state.is_playing
             ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
@@ -6421,7 +6471,7 @@ HTML_INDEX = """<!DOCTYPE html>
     setInterval(() => {
       const isWsClosed = !ws || ws.readyState !== WebSocket.OPEN;
       const isStale = (Date.now() - lastStateReceivedTime) > 4000;
-      if (isWsClosed || isStale) {
+      if (document.visibilityState === 'visible' && (isWsClosed || isStale)) {
         fetchStatus().catch(() => {});
       }
     }, 3500);
@@ -7103,7 +7153,7 @@ HTML_INDEX = """<!DOCTYPE html>
 
       listEl.innerHTML = filteredCategoryTracks.map((t, idx) => `
         <div class="track-card">
-          <img src="${escapeHtml(t.cover_url)}" class="track-thumb" onerror="this.src='https://api.juicevault.xyz/favicon.ico'" alt="">
+          <img src="${escapeHtml(t.cover_url)}" class="track-thumb" onerror="this.src='/icon-192.png'" alt="">
           <div class="track-meta-col" style="flex:1; min-width:0;">
             <div class="track-name" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
             <div class="track-desc">${escapeHtml(t.artist || 'Juice WRLD')} • ${escapeHtml(t.length || '—')}</div>
@@ -7362,7 +7412,7 @@ HTML_INDEX = """<!DOCTYPE html>
     let accountRefreshPromise = null;
     let accountSyncPromise = null;
     let accountGeneration = 0;
-    let accountLikesRevision = 0;
+    let accountLikesRevision = 0, accountLikesLastSync = 0;
     let browserLoginAttempt = 0;
 
     function accountError(message) {
@@ -7415,6 +7465,7 @@ HTML_INDEX = """<!DOCTYPE html>
     }
 
     function replaceAccountLikes(likes) {
+      accountLikesLastSync = Date.now();
       userLikesCache = Array.isArray(likes) ? likes : [];
       userLikesSet = new Set(userLikesCache.map(x => String(x.id).toLowerCase()));
       localStorage.removeItem('jv_likes'); // Never restore another user's cached library.
@@ -7614,7 +7665,7 @@ HTML_INDEX = """<!DOCTYPE html>
       if (!currentJvUser) return;
       const revision = accountLikesRevision;
       const data = await accountFetch('/api/user/likes');
-      if (revision === accountLikesRevision && !favoriteUpdatePending) replaceAccountLikes(data.likes);
+      if (Array.isArray(data.likes) && revision === accountLikesRevision && !favoriteUpdatePending) replaceAccountLikes(data.likes);
     }
     async function loadJuiceVaultPlaylists(force = false) {
       const container = document.getElementById('jvPlaylistsContent');
@@ -7629,10 +7680,10 @@ HTML_INDEX = """<!DOCTYPE html>
       const revision = accountLikesRevision;
       const sync = (async () => {
         try {
-          const data = await accountFetch('/api/user/playlists');
+          const data = await accountFetch('/api/user/playlists' + (userLikesCache.length && Date.now()-accountLikesLastSync<30000 ? '?include_likes=false' : ''));
           if (generation !== accountGeneration) return;
           userPlaylistsCache = data.playlists || [];
-          if (revision === accountLikesRevision && !favoriteUpdatePending) replaceAccountLikes(data.likes);
+          if (Array.isArray(data.likes) && revision === accountLikesRevision && !favoriteUpdatePending) replaceAccountLikes(data.likes);
           renderJuiceVaultPlaylists();
         } catch (error) {
           if (generation === accountGeneration) container.innerHTML = `<div role="alert" style="padding:12px;color:var(--danger);font-size:0.8rem;">${escapeHtml(error.message)} <button class="btn-kinetic btn-flat" onclick="loadJuiceVaultPlaylists(true)">Retry sync</button></div>`;
@@ -7642,10 +7693,13 @@ HTML_INDEX = """<!DOCTYPE html>
       return sync;
     }
     setInterval(() => {
-      if (currentJvUser && document.visibilityState === 'visible') loadJuiceVaultPlaylists(true);
-    }, 30000);
+      if (currentJvUser && document.visibilityState === 'visible' && document.getElementById('tab-categories').classList.contains('active')) {
+        loadJuiceVaultPlaylists(true);
+        refreshOpenPlaylist();
+      }
+    }, 5000);
     document.addEventListener('visibilitychange', () => {
-      if (currentJvUser && document.visibilityState === 'visible') loadJuiceVaultPlaylists(true);
+      if (currentJvUser && document.visibilityState === 'visible') { loadJuiceVaultPlaylists(true); refreshOpenPlaylist(); }
     });
 
     function renderJuiceVaultPlaylists() {
@@ -7671,7 +7725,7 @@ HTML_INDEX = """<!DOCTYPE html>
               <svg class="icon-svg" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
               <span>Shuffle</span>
             </button>
-            <button class="btn-kinetic btn-flat" style="padding:5px 8px; font-size:0.72rem;" onclick="viewUserFavorites()" title="View track list in search view">
+            <button class="btn-kinetic btn-flat" style="padding:5px 8px; font-size:0.72rem;" onclick="openPlaylistDetail('__likes__', 'Liked Songs')" title="Choose a liked song">
               <span>View</span>
             </button>
           </div>
@@ -7694,8 +7748,9 @@ HTML_INDEX = """<!DOCTYPE html>
               <div class="jv-playlist-actions">
                 <button class="btn-kinetic btn-primary" style="padding:5px 10px; font-size:0.72rem;" data-playlist-index="${playlistIndex}" title="Shuffle playlist on Discord">
                   <svg class="icon-svg" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
-                  <span>Play</span>
+                  <span>Shuffle</span>
                 </button>
+                <button class="btn-kinetic btn-flat" data-browse-playlist="${playlistIndex}">Open</button>
               </div>
             </div>`;
         });
@@ -7703,6 +7758,12 @@ HTML_INDEX = """<!DOCTYPE html>
 
       html += '</div>';
       container.innerHTML = html;
+      container.querySelectorAll('[data-browse-playlist]').forEach(button => {
+        button.addEventListener('click', () => {
+          const pl=userPlaylistsCache[Number(button.dataset.browsePlaylist)];
+          if(pl) openPlaylistDetail(pl.id, pl.name || pl.title || 'Playlist');
+        });
+      });
       container.querySelectorAll('[data-playlist-index]').forEach(button => {
         button.addEventListener('click', () => {
           const playlist = userPlaylistsCache[Number(button.dataset.playlistIndex)];
@@ -7711,7 +7772,63 @@ HTML_INDEX = """<!DOCTYPE html>
       });
     }
 
-    async function queueAccountTracks(tracks, shuffle) {
+    let openPlaylist = null, playlistSongs = [], playlistDetailRevision = 0, playlistPageSize = 100;
+    let playlistRefreshPromise = null;
+    async function openPlaylistDetail(id, name) {
+      openPlaylist = {id, name}; playlistSongs = []; playlistPageSize = 100; playlistDetailRevision++;
+      document.getElementById('playlistSongFilter').value = '';
+      document.getElementById('playlistDetailTitle').textContent = name;
+      document.getElementById('playlistDetail').hidden = false;
+      document.getElementById('jvPlaylistsContent').hidden = true;
+      document.getElementById('playlistSongList').replaceChildren();
+      await refreshOpenPlaylist();
+      document.getElementById('playlistSongFilter').focus({preventScroll:true});
+    }
+    function closePlaylistDetail() {
+      openPlaylist = null; playlistSongs = []; playlistDetailRevision++;
+      document.getElementById('playlistDetail').hidden = true;
+      document.getElementById('jvPlaylistsContent').hidden = false;
+      document.getElementById('playlistSongList').replaceChildren();
+    }
+    async function refreshOpenPlaylist() {
+      if (!openPlaylist || !currentJvUser || document.visibilityState !== 'visible') return;
+      const selected = openPlaylist, revision = playlistDetailRevision, generation = accountGeneration, likesRevision = accountLikesRevision;
+      if (playlistRefreshPromise?.revision === revision) return playlistRefreshPromise.promise;
+      const status = document.getElementById('playlistSyncStatus');
+      if (!playlistSongs.length) status.textContent = 'Loading songs…';
+      const promise = (async () => {
+        try {
+          const data = await accountFetch(selected.id === '__likes__' ? '/api/user/likes' : '/api/user/playlist?id=' + encodeURIComponent(selected.id));
+          if (revision !== playlistDetailRevision || generation !== accountGeneration) return;
+          if(selected.id === '__likes__' && (favoriteUpdatePending || likesRevision !== accountLikesRevision)) return;
+          const songs = (selected.id === '__likes__' ? data.likes : data.songs) || [];
+          if(selected.id === '__likes__')replaceAccountLikes(songs);
+          if (JSON.stringify(songs) !== JSON.stringify(playlistSongs)) {
+            playlistSongs = songs; renderPlaylistSongs();
+          } else if (!songs.length) renderPlaylistSongs();
+          status.textContent = songs.length + ' songs · Synced just now · Refreshes every 5 seconds while open';
+        } catch (error) {
+          if (revision === playlistDetailRevision && generation === accountGeneration) status.textContent = 'Sync failed: ' + error.message + '. Tap Refresh to retry.';
+        }
+      })().finally(() => { if (playlistRefreshPromise?.promise === promise) playlistRefreshPromise = null; });
+      playlistRefreshPromise = {revision, promise};
+      return promise;
+    }
+    function renderPlaylistSongs() {
+      const query = document.getElementById('playlistSongFilter').value.trim().toLowerCase();
+      const matches = playlistSongs.map((song,index)=>({song,index})).filter(({song})=>(song.title+' '+song.artist).toLowerCase().includes(query));
+      const list = document.getElementById('playlistSongList');
+      list.innerHTML = matches.slice(0, playlistPageSize).map(({song,index})=>`<div class="playlist-song"><div><strong>${escapeHtml(song.title || 'Untitled')}</strong><small>${escapeHtml(song.artist || 'Juice WRLD')}</small></div><button class="btn-kinetic btn-primary" data-song-play="${index}" aria-label="Play ${escapeHtml(song.title || 'song')}">Play</button><button class="btn-kinetic btn-flat" data-song-queue="${index}" aria-label="Queue ${escapeHtml(song.title || 'song')}">+ Queue</button></div>`).join('') || '<p class="library-hint">'+(query ? 'No matching songs.' : 'This playlist is empty. Add songs on juice.v and they will appear here.')+'</p>';
+      for (const [attribute, play] of [['songPlay',true],['songQueue',false]]) {
+        list.querySelectorAll(play ? '[data-song-play]' : '[data-song-queue]').forEach(button=>button.addEventListener('click',async()=>{
+          const song=playlistSongs[Number(button.dataset[attribute])]; if(!song)return;
+          button.disabled=true; try { await queueAccountTracks([song],false,play); } finally {button.disabled=false;}
+        }));
+      }
+      document.getElementById('playlistMore').hidden = matches.length <= playlistPageSize;
+    }
+
+    async function queueAccountTracks(tracks, shuffle, playNow = true) {
       const list = [...tracks];
       if (!list.length) { showToast('No songs in this list'); return; }
       if (shuffle) for (let i = list.length - 1; i > 0; i--) {
@@ -7722,13 +7839,13 @@ HTML_INDEX = """<!DOCTYPE html>
         for (let offset = 0; offset < list.length; offset += 250) {
           const response = await fetch(`/api/queue/add?${apiQuery()}`, {
             method: 'POST', headers: apiHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ tracks: list.slice(offset, offset + 250), play_now: offset === 0, guild_id: currentGuildId })
+            body: JSON.stringify({ tracks: list.slice(offset, offset + 250), play_now: playNow && offset === 0, guild_id: currentGuildId })
           });
           const data = await response.json();
           if (!response.ok || data.error) throw new Error(data.error || 'Could not queue songs');
           queued += data.added ?? list.slice(offset, offset + 250).length;
         }
-        showToast(`Queued ${queued} songs on Discord`); loadQueue();
+        showToast(queued === 1 ? (playNow ? 'Playing song on Discord' : 'Song added to queue') : `Queued ${queued} songs on Discord`); loadQueue();
       } catch (error) { showToast(`Queued ${queued} songs. ${error.message}`); }
     }
     async function playUserLikes(shuffle = true) {
@@ -7750,7 +7867,7 @@ HTML_INDEX = """<!DOCTYPE html>
       if (loginForm) loginForm.style.display = 'none';
 
       const avatar = document.getElementById('userCardAvatar');
-      if (avatar) avatar.src = user.avatar_url || 'https://api.juicevault.xyz/favicon.ico';
+      if (avatar) avatar.src = user.avatar_url || '/icon-192.png';
 
       const nameEl = document.getElementById('userCardDisplayName');
       if (nameEl) nameEl.innerText = user.display_name || user.username || 'User';
@@ -7809,7 +7926,7 @@ HTML_INDEX = """<!DOCTYPE html>
     }
 
     function logoutUser() {
-      cancelJuiceVaultLogin(); accountGeneration++; accountSyncPromise = null;
+      cancelJuiceVaultLogin(); accountGeneration++; accountSyncPromise = null; closePlaylistDetail();
       fetch(`/api/user/logout?${apiQuery()}`, { method: 'POST', headers: apiHeaders() }).catch(() => {});
       currentJvUser = null;
       userLikesCache = [];
@@ -7863,7 +7980,7 @@ HTML_INDEX = """<!DOCTYPE html>
     let soundboardPreviewEnabled = false;
     let soundboardPreviewVol = 0.75;
     lockScreenControlsEnabled = true;
-    let auroraDefaultEnabled = true;
+    let auroraDefaultEnabled = false;
 
     function loadSettings() {
       try {
@@ -8239,7 +8356,7 @@ HTML_INDEX = """<!DOCTYPE html>
         soundboardPreviewEnabled = false;
         soundboardPreviewVol = 0.75;
         lockScreenControlsEnabled = true;
-        auroraDefaultEnabled = true;
+        auroraDefaultEnabled = false;
         applyAllSettings();
         initTabTutorials();
         showToast('All settings restored to defaults');
@@ -8506,36 +8623,77 @@ HTML_INDEX = """<!DOCTYPE html>
       fetchTelemetry();
     }
 
-    // Live Global Telemetry & Daily Usage Engine
-    let cachedTelemetryData = null;
+    // Live Server insights & Daily Usage Engine
+    let cachedTelemetryData = null, telemetryHistory = [], telemetryFetchPending = false, insightsPreviousFocus = null;
+    let telemetryVisible = localStorage.getItem('jv_show_telemetry') === 'true';
+    function setTelemetryVisible(visible) {
+      telemetryVisible = !!visible;
+      localStorage.setItem('jv_show_telemetry', String(telemetryVisible));
+      document.body.classList.toggle('show-insights', telemetryVisible);
+      document.getElementById('insightsToggle').setAttribute('aria-pressed', String(telemetryVisible));
+      document.getElementById('settingTelemetry').checked = telemetryVisible;
+      if (telemetryVisible) fetchTelemetry();
+    }
+    function renderTelemetryDay() {
+      const date = document.getElementById('insightsDay').value;
+      const day = telemetryHistory.find(d=>d.date===date);
+      const summary = document.getElementById('insightsDaySummary');
+      if (!day) {summary.textContent='No saved activity yet.';return;}
+      const minutes = Math.floor((Number(day.seconds)||0)/60);
+      summary.textContent = Math.floor(minutes/60)+'h '+(minutes%60)+'m streamed · '+(day.tracks||0)+' songs finished · '+(day.views||0)+' visits · '+(day.actions||0)+' controls · '+(day.requests||0)+' queue requests';
+      renderActivityBars('statsActivityBars',0,0,day.hourly_activity || Array(24).fill(0));
+    }
+    setTelemetryVisible(telemetryVisible);
+
 
     function openStatsModal() {
       const s = document.getElementById('statsSheet');
-      if (s) s.classList.add('active');
+      insightsPreviousFocus=document.activeElement;
+      if (s) {s.classList.add('active');s.querySelector('button').focus({preventScroll:true});}
+      document.getElementById('statsGateway').textContent = location.host;
       fetchTelemetry();
     }
 
+    function handleInsightsKey(event) {
+      if(event.key==='Escape'){event.stopPropagation();closeStatsModal();return;}
+      if(event.key!=='Tab')return;
+      const controls=[...document.querySelectorAll('#statsSheet button,#statsSheet select,#statsSheet a')].filter(el=>el.getClientRects().length&&!el.disabled);
+      const first=controls[0],last=controls[controls.length-1];
+      if(event.shiftKey && document.activeElement===first){event.preventDefault();last.focus();}
+      if(!event.shiftKey && document.activeElement===last){event.preventDefault();first.focus();}
+    }
     function closeStatsModal() {
       const s = document.getElementById('statsSheet');
-      if (s) s.classList.remove('active');
+      if (s?.classList.contains('active')) {s.classList.remove('active');insightsPreviousFocus?.focus({preventScroll:true});}
     }
 
     async function fetchTelemetry() {
+      if (telemetryFetchPending || document.visibilityState !== 'visible') return;
+      telemetryFetchPending = true;
+      const guild = currentGuildId;
       try {
-        const res = await fetch(`/api/stats?${apiQuery()}`);
+        const res = await fetch(`/api/stats?${apiQuery()}`, {headers: apiHeaders(), cache:'no-store'});
         if (res.ok) {
           const data = await res.json();
-          if (data && data.stats) {
+          if (data && data.stats && guild === currentGuildId) {
+            telemetryHistory = data.stats.history || [];
+            const select = document.getElementById('insightsDay'), previous = select.value;
+            select.replaceChildren(...telemetryHistory.map(day=>{const option=document.createElement('option');option.value=day.date;option.textContent=day.date;return option;}));
+            if(telemetryHistory.some(day=>day.date===previous))select.value=previous;
+            document.getElementById('insightsHistoryNote').textContent = data.stats.history_note || '';
             updateTelemetryUI(data.stats);
+            renderTelemetryDay();
           }
         }
       } catch (e) {
-        // Fallback or offline
-      }
+        document.getElementById('insightsDaySummary').textContent = 'Unable to refresh insights. Your saved history stays on the bot.';
+      } finally {telemetryFetchPending = false;}
     }
 
+    setInterval(()=>{if(document.getElementById('statsSheet').classList.contains('active'))fetchTelemetry();},15000);
+
     function updateTelemetryUI(stats) {
-      if (!stats) return;
+      if (!stats || (!telemetryVisible && !document.getElementById('statsSheet').classList.contains('active'))) return;
       cachedTelemetryData = stats;
 
       const target = stats.global || stats;
@@ -8549,16 +8707,11 @@ HTML_INDEX = """<!DOCTYPE html>
         const s = String(val);
         if (el.innerText !== s) {
           el.innerText = s;
-          el.classList.remove('stat-pop');
-          void el.offsetWidth;
-          el.classList.add('stat-pop');
+
         }
       };
 
-      // Active VC session stream time priority
-      const streamTimeToday = (stats.session && stats.session.active && stats.session.seconds > 60)
-        ? stats.session.formatted
-        : (daily.listening_formatted || '0m');
+      const streamTimeToday = daily.listening_formatted || '0m';
 
       // Header badge
       const hCount = document.getElementById('headerViewsCount');
@@ -8567,9 +8720,7 @@ HTML_INDEX = """<!DOCTYPE html>
       if (hDaily) setValWithPop(hDaily, fmt(views.today) + ' today');
 
       const sSubtitle = document.getElementById('statsSubtitle');
-      if (sSubtitle && stats.session && stats.session.active && stats.session.formatted) {
-        sSubtitle.innerText = `Continuous Voice Session: ${stats.session.formatted} • Real-time Bot Telemetry`;
-      }
+      if(sSubtitle)sSubtitle.textContent='Selected server · Saved daily activity · UTC';
 
       // Compact quick bar
       const qTot = document.getElementById('quickTotalViews');
@@ -8589,7 +8740,7 @@ HTML_INDEX = """<!DOCTYPE html>
       const sUniq = document.getElementById('statsUniqueViews');
       setValWithPop(sUniq, fmt(views.unique_today));
       const sSess = document.getElementById('statsSessionsNow');
-      if (sSess) sSess.innerText = (views.active_sessions || 1) + ' active now';
+      if (sSess) sSess.innerText = (views.active_sessions ?? 0) + ' active now';
       const sTime = document.getElementById('statsDailyTime');
       setValWithPop(sTime, streamTimeToday);
       const sAllTime = document.getElementById('statsAllTimeTime');
@@ -8605,7 +8756,7 @@ HTML_INDEX = """<!DOCTYPE html>
       const sAllActions = document.getElementById('statsAllTimeActions');
       if (sAllActions) sAllActions.innerText = fmt(allTime.remote_actions) + ' total';
       const sWs = document.getElementById('statsWsCount');
-      if (sWs) sWs.innerText = views.active_sessions || 1;
+      if (sWs) sWs.innerText = views.active_sessions ?? 0;
 
       // Card in tab-shortcuts
       const cTot = document.getElementById('cardTotalViews');
@@ -8615,7 +8766,7 @@ HTML_INDEX = """<!DOCTYPE html>
       const cUniq = document.getElementById('cardUniqueViews');
       setValWithPop(cUniq, fmt(views.unique_today));
       const cSess = document.getElementById('cardSessionsNow');
-      if (cSess) cSess.innerText = (views.active_sessions || 1) + ' active';
+      if (cSess) cSess.innerText = (views.active_sessions ?? 0) + ' active';
       const cTime = document.getElementById('cardDailyTime');
       setValWithPop(cTime, streamTimeToday);
       const cAllTime = document.getElementById('cardAllTimeTime');
@@ -8628,35 +8779,15 @@ HTML_INDEX = """<!DOCTYPE html>
       if (cAllTracks) cAllTracks.innerText = fmt(allTime.tracks_played) + ' total';
 
       renderActivityBars('statsActivityBars', daily.tracks_played || 1, views.today || 1, target.hourly_activity);
-      renderActivityBars('cardActivityBars', daily.tracks_played || 1, views.today || 1, target.hourly_activity);
+      renderActivityBars('cardActivityBars', daily.tracks_played || 0, views.today || 0, target.hourly_activity);
+      if(document.getElementById('statsSheet').classList.contains('active')) renderTelemetryDay();
     }
 
     function renderActivityBars(containerId, tracksCount, viewsCount, hourlyData) {
-      const container = document.getElementById(containerId);
-      if (!container) return;
-      const currentHour = new Date().getUTCHours();
-      let html = '';
-      for (let h = 0; h < 24; h++) {
-        let cls = 'activity-bar';
-        let pct = 8;
-        if (Array.isArray(hourlyData) && hourlyData.length === 24) {
-          const val = hourlyData[h] || 0;
-          pct = Math.min(100, Math.max(8, val * 12));
-        } else {
-          const wave = Math.sin((h + 2) / 3.2) * 35 + 45;
-          pct = Math.max(12, Math.min(95, Math.round(wave + ((h * 7) % 20))));
-        }
-        if (h === currentHour) {
-          cls += ' current';
-          pct = Math.max(pct, 40);
-        } else if (h < currentHour) {
-          cls += ' active';
-          if (pct > 65) cls += ' high';
-        }
-        const hourLabel = String(h).padStart(2, '0') + ':00 UTC';
-        html += `<div class="activity-bar-slot" title="${hourLabel} • ${pct}% activity"><div class="${cls}" style="height:${pct}%;"></div></div>`;
-      }
-      container.innerHTML = html;
+      const container = document.getElementById(containerId); if (!container) return;
+      const values=Array.from({length:24},(_,h)=>Math.max(0,Number(hourlyData?.[h])||0));
+      const max=Math.max(1,...values);
+      container.innerHTML=values.map((seconds,h)=>`<div class="activity-bar-slot" title="${String(h).padStart(2,'0')}:00 UTC · ${Math.floor(seconds/60)}m ${seconds%60}s streamed"><div class="activity-bar${seconds ? ' active' : ''}" style="height:${seconds ? Math.max(3,seconds/max*100) : 0}%;"></div></div>`).join('');
     }
 
     // Soundboard Engine

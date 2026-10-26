@@ -10,6 +10,7 @@ const buttons = [];
 const container = {
   innerHTML: '',
   querySelectorAll(selector) {
+    if(selector === '[data-browse-playlist]') return [];
     assert.equal(selector, '[data-playlist-index]');
     return [...this.innerHTML.matchAll(/data-playlist-index="(\d+)"/g)].map(match => {
       const button = {dataset: {playlistIndex: match[1]}, addEventListener(type, callback) {

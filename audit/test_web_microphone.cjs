@@ -24,6 +24,7 @@ const state = {guild:{id:'123',name:'The Juice Lounge'}, voice_channel:'Listenin
     const req=route.request(),url=new URL(req.url());
     if(!['juicevault.test','insecure.test'].includes(url.hostname))return route.abort();
     if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
+    if(['/icon-192.png','/icon-512.png','/favicon.svg'].includes(url.pathname))return route.fulfill({path:'juicevault/assets'+url.pathname});
     if(url.pathname==='/preview-cover.svg')return route.fulfill({contentType:'image/svg+xml',body:cover});
     let data={ok:true};
     if(url.pathname==='/api/status')data.state=state;

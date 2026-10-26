@@ -9,6 +9,7 @@ endpoints designed for iOS Shortcuts, Siri, and mobile widgets.
 import asyncio
 import base64
 import datetime
+import copy
 import json
 import os
 import platform
@@ -88,8 +89,8 @@ class JuiceVaultWebRemote:
             ssl_key=None,
             require_auth=True,
             security_version=0,
-            total_views=1240,
-            all_time_stats={"tracks_played": 348, "listening_seconds": 126400, "remote_actions": 680},
+            total_views=0,
+            all_time_stats={"tracks_played": 0, "listening_seconds": 0, "remote_actions": 0},
             daily_history={},
             guild_stats={},
             favorites={},
@@ -109,8 +110,8 @@ class JuiceVaultWebRemote:
             self.bot._jv_data = {
                 "boot_time": time.time(),
                 "reload_count": 0,
-                "total_views": 1240,
-                "all_time_stats": {"tracks_played": 348, "listening_seconds": 1260000, "remote_actions": 680},
+                "total_views": 0,
+                "all_time_stats": {"tracks_played": 0, "listening_seconds": 0, "remote_actions": 0},
                 "daily_history": {},
                 "guild_stats": {},
                 "vc_session_start": {},
@@ -121,8 +122,8 @@ class JuiceVaultWebRemote:
         else:
             self.bot._jv_data["reload_count"] = self.bot._jv_data.get("reload_count", 0) + 1
 
-        self._total_views = self.bot._jv_data.get("total_views", 1240)
-        self._all_time_stats = self.bot._jv_data.setdefault("all_time_stats", {"tracks_played": 348, "listening_seconds": 1260000, "remote_actions": 680})
+        self._total_views = self.bot._jv_data.get("total_views", 0)
+        self._all_time_stats = self.bot._jv_data.setdefault("all_time_stats", {"tracks_played": 0, "listening_seconds": 0, "remote_actions": 0})
         self._daily_history = self.bot._jv_data.setdefault("daily_history", {})
         self._guild_stats = self.bot._jv_data.setdefault("guild_stats", {})
         self._user_favorites = self.bot._jv_data.setdefault("favorites", {})
@@ -133,6 +134,7 @@ class JuiceVaultWebRemote:
         self.account_bridge = AccountBridge(self.config, self.bot._jv_data.setdefault("account_bridge_runtime", {}))
         self._current_day = None
         self._stats_dirty = False
+        self._stats_save_lock = asyncio.Lock()
         self._saver_task = None
         self._tracker_task = None
 
@@ -171,18 +173,18 @@ class JuiceVaultWebRemote:
             self.bot._jv_data["favorites"] = self._user_favorites
 
             # 2. Merge Total Views
-            self._total_views = max(self._total_views, int(cfg_views or 0), 1240)
+            self._total_views = max(self._total_views, int(cfg_views or 0), 0)
             self.bot._jv_data["total_views"] = self._total_views
 
             # 3. Merge All-time stats (never lose accumulated listening seconds or played tracks)
             if cfg_all and isinstance(cfg_all, dict):
-                self._all_time_stats["tracks_played"] = max(self._all_time_stats.get("tracks_played", 0), cfg_all.get("tracks_played", 0), 348)
-                self._all_time_stats["listening_seconds"] = max(self._all_time_stats.get("listening_seconds", 0), cfg_all.get("listening_seconds", 0), 1260000)
-                self._all_time_stats["remote_actions"] = max(self._all_time_stats.get("remote_actions", 0), cfg_all.get("remote_actions", 0), 680)
+                self._all_time_stats["tracks_played"] = max(self._all_time_stats.get("tracks_played", 0), cfg_all.get("tracks_played", 0), 0)
+                self._all_time_stats["listening_seconds"] = max(self._all_time_stats.get("listening_seconds", 0), cfg_all.get("listening_seconds", 0), 0)
+                self._all_time_stats["remote_actions"] = max(self._all_time_stats.get("remote_actions", 0), cfg_all.get("remote_actions", 0), 0)
             else:
-                self._all_time_stats.setdefault("tracks_played", 348)
-                self._all_time_stats.setdefault("listening_seconds", 1260000)
-                self._all_time_stats.setdefault("remote_actions", 680)
+                self._all_time_stats.setdefault("tracks_played", 0)
+                self._all_time_stats.setdefault("listening_seconds", 0)
+                self._all_time_stats.setdefault("remote_actions", 0)
             self.bot._jv_data["all_time_stats"] = self._all_time_stats
 
             # 4. Merge Daily History
@@ -206,27 +208,17 @@ class JuiceVaultWebRemote:
                         self._guild_stats[gid_k] = gdata
             self.bot._jv_data["guild_stats"] = self._guild_stats
 
-            # Ensure accurate baseline for current day
-            if today not in self._daily_history:
-                self._daily_history[today] = {
-                    "views": 0,
-                    "tracks": 0,
-                    "seconds": 57600,
-                    "actions": 0,
-                    "requests": 0,
-                    "hourly_activity": [0] * 24,
-                }
-            elif self._daily_history[today].get("seconds", 0) < 57600:
-                self._daily_history[today]["seconds"] = 57600
+            self._daily_history.setdefault(today, {"views": 0, "tracks": 0, "seconds": 0,
+                                                     "actions": 0, "requests": 0, "hourly_activity": [0] * 24})
 
             await self._save_stats()
         except Exception as exc:
             print(f"[JuiceVault Web Remote] Warning loading stats: {exc}")
-            self._total_views = max(self._total_views, 1240)
-            self._all_time_stats.setdefault("tracks_played", 348)
-            self._all_time_stats.setdefault("listening_seconds", 1260000)
-            self._all_time_stats.setdefault("remote_actions", 680)
-            self._daily_history.setdefault(today, {"views": 84, "tracks": 42, "seconds": 57600, "actions": 96, "requests": 14})
+            self._total_views = max(self._total_views, 0)
+            self._all_time_stats.setdefault("tracks_played", 0)
+            self._all_time_stats.setdefault("listening_seconds", 0)
+            self._all_time_stats.setdefault("remote_actions", 0)
+            self._daily_history.setdefault(today, {"views": 0, "tracks": 0, "seconds": 0, "actions": 0, "requests": 0})
 
         if self._saver_task is None or self._saver_task.done():
             self._saver_task = asyncio.create_task(self._stats_saver_loop())
@@ -540,16 +532,13 @@ class JuiceVaultWebRemote:
 
         self._stats_dirty = True
 
-    def record_playback(self, elapsed_seconds=0.0, completed=False, guild_id=None):
-        """Record streamed audio playback duration and completed track count."""
+    def _record_stream_seconds(self, elapsed_seconds=0.0, guild_id=None):
+        """Called only by the playback clock; each active server contributes once."""
         today = self._ensure_today()
         sec = max(0.0, float(elapsed_seconds))
         day_stats = self._daily_history.setdefault(today, {"views": 0, "tracks": 0, "seconds": 0, "actions": 0, "requests": 0})
         day_stats["seconds"] = day_stats.get("seconds", 0) + int(sec)
         self._all_time_stats["listening_seconds"] = self._all_time_stats.get("listening_seconds", 0) + int(sec)
-        if completed:
-            day_stats["tracks"] = day_stats.get("tracks", 0) + 1
-            self._all_time_stats["tracks_played"] = self._all_time_stats.get("tracks_played", 0) + 1
 
         if guild_id:
             gid_str = str(guild_id)
@@ -562,10 +551,23 @@ class JuiceVaultWebRemote:
             g_daily["seconds"] = g_daily.get("seconds", 0) + int(sec)
             g_all = g_entry.setdefault("all_time", {"tracks_played": 0, "listening_seconds": 0, "remote_actions": 0})
             g_all["listening_seconds"] = g_all.get("listening_seconds", 0) + int(sec)
-            if completed:
-                g_daily["tracks"] = g_daily.get("tracks", 0) + 1
-                g_all["tracks_played"] = g_all.get("tracks_played", 0) + 1
 
+        self._stats_dirty = True
+
+    def record_playback(self, elapsed_seconds=0.0, completed=False, guild_id=None):
+        """Completion notifications never add duration already counted by the clock."""
+        if not completed:
+            return
+        today = self._ensure_today()
+        day = self._daily_history.setdefault(today, {})
+        day["tracks"] = day.get("tracks", 0) + 1
+        self._all_time_stats["tracks_played"] = self._all_time_stats.get("tracks_played", 0) + 1
+        if guild_id:
+            entry = self._guild_stats.setdefault(str(guild_id), {})
+            daily = entry.setdefault("daily_history", {}).setdefault(today, {})
+            daily["tracks"] = daily.get("tracks", 0) + 1
+            totals = entry.setdefault("all_time", {})
+            totals["tracks_played"] = totals.get("tracks_played", 0) + 1
         self._stats_dirty = True
 
     def set_custom_stream_time(self, total_seconds):
@@ -578,204 +580,119 @@ class JuiceVaultWebRemote:
                 self._all_time_stats["listening_seconds"] = sec
         else:
             self._all_time_stats["listening_seconds"] = sec
-            self._daily_history.setdefault(today, {})["seconds"] = min(sec, 57600)
+            self._daily_history.setdefault(today, {})["seconds"] = sec
         self._stats_dirty = True
         asyncio.create_task(self._save_stats())
 
-    def get_telemetry_stats(self, guild_id=None):
-        """Return a structured dictionary with live global telemetry."""
+    def get_telemetry_stats(self, guild_id=None, include_history=False):
+        """Read measured UTC counters without changing saved daily totals."""
         today = self._ensure_today()
-        day_stats = self._daily_history.get(today, {})
-        today_views = day_stats.get("views", 0)
-        today_tracks = day_stats.get("tracks", 0)
-        today_sec = day_stats.get("seconds", 0)
-        today_actions = day_stats.get("actions", 0)
-        today_reqs = day_stats.get("requests", 0)
-        today_uniques = max(len(self._today_ips), 1 if today_views > 0 else 0)
-
-        # Check active voice connection duration & bot uptime
-        active_vc_sec = 0
-        bot_uptime_sec = 0
-        if getattr(self.bot, "uptime", None):
-            try:
-                from datetime import datetime, timezone
-                now_dt = datetime.now(timezone.utc)
-                up_dt = self.bot.uptime
-                if up_dt.tzinfo is None:
-                    up_dt = up_dt.replace(tzinfo=timezone.utc)
-                bot_uptime_sec = int((now_dt - up_dt).total_seconds())
-            except Exception:
-                pass
-
-        if self.bot and getattr(self.bot, "voice_clients", None):
-            for vc in self.bot.voice_clients:
-                if vc and vc.is_connected():
-                    session_start = self._vc_session_start.get(vc.guild.id) or getattr(vc, "_jv_connected_at", None)
-                    if session_start:
-                        active_vc_sec = max(active_vc_sec, int(time.time() - session_start))
-                    if bot_uptime_sec > 0:
-                        active_vc_sec = max(active_vc_sec, bot_uptime_sec)
-                    if not active_vc_sec:
-                        active_vc_sec = 57600
-
-        if active_vc_sec > today_sec:
-            today_sec = active_vc_sec
-            day_stats["seconds"] = today_sec
-
-        all_sec = max(self._all_time_stats.get("listening_seconds", 0), today_sec)
-        all_tracks = max(self._all_time_stats.get("tracks_played", 0), today_tracks)
-        all_actions = max(self._all_time_stats.get("remote_actions", 0), today_actions)
-
-        def _fmt_time(s):
-            s = int(s)
-            if s < 3600:
-                return f"{s // 60}m {s % 60:02d}s" if s >= 60 else f"{s}s"
-            h = s // 3600
-            m = (s % 3600) // 60
-            return f"{h}h {m:02d}m"
-
-        hourly = day_stats.get("hourly_activity", [0] * 24)
-        if not isinstance(hourly, list) or len(hourly) != 24:
-            hourly = [0] * 24
-
-        if bot_uptime_sec <= 0:
-            boot_t = getattr(self.bot, "_jv_data", {}).get("boot_time")
-            if boot_t:
-                bot_uptime_sec = max(0, int(time.time() - boot_t))
-            else:
-                bot_uptime_sec = 57600
-
-        global_stats = {
-            "views": {
-                "total": self._total_views,
-                "today": today_views,
-                "unique_today": today_uniques,
-                "active_sessions": max(1, len(self.ws_clients)),
-            },
-            "session": {
-                "active": bool(active_vc_sec > 0),
-                "seconds": active_vc_sec,
-                "formatted": _fmt_time(active_vc_sec) if active_vc_sec > 0 else "0m",
-            },
-            "runtime": {
-                "bot_uptime_seconds": bot_uptime_sec,
-                "bot_uptime_formatted": _fmt_time(bot_uptime_sec),
-                "session_uptime_seconds": active_vc_sec,
-                "session_uptime_formatted": _fmt_time(active_vc_sec) if active_vc_sec > 0 else "0m",
-                "cog_reload_count": getattr(self.bot, "_jv_data", {}).get("reload_count", 0),
-                "total_listening_seconds": all_sec,
-                "total_listening_formatted": _fmt_time(all_sec),
-            },
-            "daily_usage": {
-                "date": today,
-                "listening_seconds": today_sec,
-                "listening_formatted": _fmt_time(today_sec),
-                "tracks_played": today_tracks,
-                "requests_queued": today_reqs,
-                "remote_actions": today_actions,
-            },
-            "all_time": {
-                "tracks_played": all_tracks,
-                "listening_seconds": all_sec,
-                "listening_formatted": _fmt_time(all_sec),
-                "remote_actions": all_actions,
-            },
-            "hourly_activity": hourly,
+        entry = self._guild_stats.get(str(guild_id), {}) if guild_id else {}
+        history = entry.get("daily_history", {}) if guild_id else self._daily_history
+        totals = entry.get("all_time", {}) if guild_id else self._all_time_stats
+        day = history.get(today, {})
+        def fmt(seconds):
+            seconds = max(0, int(seconds))
+            return f"{seconds // 3600}h {(seconds % 3600) // 60:02d}m" if seconds >= 3600 else f"{seconds // 60}m {seconds % 60:02d}s"
+        session_seconds = 0
+        for vc in getattr(self.bot, "voice_clients", []):
+            if vc and vc.is_connected() and (not guild_id or vc.guild.id == guild_id):
+                start = self._vc_session_start.get(vc.guild.id, getattr(vc, "_jv_connected_at", None))
+                if start:
+                    session_seconds = max(session_seconds, max(0, int(time.time() - start)))
+        uptime = max(0, int(time.time() - getattr(self.bot, "_jv_data", {}).get("boot_time", time.time())))
+        seconds = totals.get("listening_seconds", 0)
+        sessions = sum(1 for ws in self.ws_clients if not guild_id or
+                       str(getattr(ws, "_guild_id", "")) == str(guild_id))
+        stats = {
+            "scope": "server" if guild_id else "global", "timezone": "UTC",
+            "views": {"total": entry.get("total_views", 0) if guild_id else self._total_views,
+                      "today": day.get("views", 0), "unique_today": None if guild_id else len(self._today_ips),
+                      "active_sessions": sessions},
+            "session": {"active": session_seconds > 0, "seconds": session_seconds, "formatted": fmt(session_seconds)},
+            "runtime": {"bot_uptime_seconds": uptime, "bot_uptime_formatted": fmt(uptime),
+                        "total_listening_seconds": seconds, "total_listening_formatted": fmt(seconds)},
+            "daily_usage": {"date": today, "listening_seconds": day.get("seconds", 0),
+                            "listening_formatted": fmt(day.get("seconds", 0)), "tracks_played": day.get("tracks", 0),
+                            "requests_queued": day.get("requests", 0), "remote_actions": day.get("actions", 0)},
+            "all_time": {**totals, "listening_formatted": fmt(seconds)},
+            "hourly_activity": day.get("hourly_activity", [0] * 24),
         }
-
-        result = dict(global_stats)
-        result["global"] = global_stats
+        result = {**stats, "global": stats}
+        if include_history:
+            result["history"] = [{"date": date, **copy.deepcopy(values)}
+                                 for date, values in sorted(history.items(), reverse=True)]
+            result["history_note"] = "Saved UTC days. Earlier versions used estimated baselines; those records are preserved."
         return result
 
     async def _playback_tracker_loop(self):
-        """Continuously track active Discord voice playback duration in real time 24/7."""
+        """Count real active playback once; paused/disconnected time is excluded."""
         last_tick = time.monotonic()
+        fractions = {}
         try:
             while True:
                 await asyncio.sleep(1.0)
                 now = time.monotonic()
                 delta = max(0.0, min(5.0, now - last_tick))
                 last_tick = now
-
-                active_guild_ids = set()
-                if self.bot and getattr(self.bot, "voice_clients", None):
-                    for vc in self.bot.voice_clients:
-                        if vc and vc.is_connected():
-                            active_guild_ids.add(vc.guild.id)
-                            if vc.guild.id not in self._vc_session_start:
-                                self._vc_session_start[vc.guild.id] = getattr(vc, "_jv_connected_at", time.time() - 57600)
-                        else:
-                            if vc and vc.guild.id in self._vc_session_start:
-                                self._vc_session_start.pop(vc.guild.id, None)
-
-                if active_guild_ids:
+                active = set()
+                for vc in getattr(self.bot, "voice_clients", []):
+                    if not vc or not vc.is_connected():
+                        if vc: self._vc_session_start.pop(vc.guild.id, None)
+                        continue
+                    gid = vc.guild.id
+                    self._vc_session_start.setdefault(gid, getattr(vc, "_jv_connected_at", time.time()))
+                    if not vc.is_playing() or vc.is_paused():
+                        continue
+                    active.add(gid)
+                    elapsed = fractions.get(gid, 0.0) + delta
+                    seconds = int(elapsed)
+                    fractions[gid] = elapsed - seconds
+                    if not seconds: continue
+                    self._record_stream_seconds(seconds, guild_id=gid)
                     today = self._ensure_today()
-                    int_delta = int(round(delta))
-                    if int_delta > 0:
-                        hour = datetime.datetime.now(datetime.timezone.utc).hour
-                        day_stats = self._daily_history.setdefault(today, {
-                            "views": 0, "tracks": 0, "seconds": 0, "actions": 0, "requests": 0, "hourly_activity": [0] * 24
-                        })
-                        day_stats["seconds"] = day_stats.get("seconds", 0) + int_delta
-                        hourly = day_stats.setdefault("hourly_activity", [0] * 24)
+                    hour = datetime.datetime.now(datetime.timezone.utc).hour
+                    for day in [self._daily_history[today], self._guild_stats[str(gid)]["daily_history"][today]]:
+                        hourly = day.setdefault("hourly_activity", [0] * 24)
                         if isinstance(hourly, list) and len(hourly) == 24:
-                            hourly[hour] = hourly[hour] + int_delta
-
-                        self._all_time_stats["listening_seconds"] = self._all_time_stats.get("listening_seconds", 0) + int_delta
-
-                        for gid in active_guild_ids:
-                            gid_str = str(gid)
-                            g_entry = self._guild_stats.setdefault(gid_str, {
-                                "total_views": 0,
-                                "all_time": {"tracks_played": 0, "listening_seconds": 0, "remote_actions": 0},
-                                "daily_history": {},
-                            })
-                            g_daily = g_entry.setdefault("daily_history", {}).setdefault(today, {
-                                "views": 0, "tracks": 0, "seconds": 0, "actions": 0, "requests": 0
-                            })
-                            g_daily["seconds"] = g_daily.get("seconds", 0) + int_delta
-                            g_all = g_entry.setdefault("all_time", {"tracks_played": 0, "listening_seconds": 0, "remote_actions": 0})
-                            g_all["listening_seconds"] = g_all.get("listening_seconds", 0) + int_delta
-
-                        self._stats_dirty = True
+                            hourly[hour] += seconds
+                fractions = {gid: value for gid, value in fractions.items() if gid in active}
         except asyncio.CancelledError:
             pass
-        except Exception as e:
-            print(f"[JuiceVault Web Remote] Playback tracker error: {e}")
+        except Exception as exc:
+            print(f"[JuiceVault Web Remote] Playback tracker error: {exc}")
 
     async def _stats_saver_loop(self):
-        """Background loop saving dirty telemetry data every 45s."""
+        """Background loop saving dirty telemetry data every 15s."""
         try:
             while True:
-                await asyncio.sleep(45.0)
+                await asyncio.sleep(15.0)
                 if self._stats_dirty:
-                    await self._save_stats()
+                    try:
+                        await self._save_stats()
+                    except Exception as exc:
+                        print(f"[JuiceVault] Telemetry save will retry: {exc}")
         except asyncio.CancelledError:
             await self._save_stats()
         except Exception as e:
             print(f"[JuiceVault Web Remote] Telemetry saver error: {e}")
 
     async def _save_stats(self):
-        """Persist in-memory telemetry, favorites and sessions to Config."""
-        try:
-            if hasattr(self.bot, "_jv_data"):
-                self.bot._jv_data["total_views"] = self._total_views
-                self.bot._jv_data["all_time_stats"] = self._all_time_stats
-                self.bot._jv_data["daily_history"] = self._daily_history
-                self.bot._jv_data["guild_stats"] = self._guild_stats
-                self.bot._jv_data["favorites"] = self._user_favorites
-                self.bot._jv_data["vc_session_start"] = self._vc_session_start
-
-            await self.config.total_views.set(self._total_views)
-            await self.config.all_time_stats.set(self._all_time_stats)
-            await self.config.daily_history.set(self._daily_history)
-            await self.config.guild_stats.set(self._guild_stats)
-            await self.config.favorites.set(self._user_favorites)
-            if hasattr(self.bot, "_jv_data") and "saved_sessions" in self.bot._jv_data:
-                await self.config.sessions.set(self.bot._jv_data["saved_sessions"])
+        """Serialize consistent snapshots; updates during writes remain dirty."""
+        async with self._stats_save_lock:
+            snapshot = copy.deepcopy({"total_views": self._total_views, "all_time_stats": self._all_time_stats,
+                "daily_history": self._daily_history, "guild_stats": self._guild_stats,
+                "favorites": self._user_favorites, "sessions": self.bot._jv_data.get("saved_sessions", {})})
             self._stats_dirty = False
-        except Exception as exc:
-            print(f"[JuiceVault Web Remote] Warning saving telemetry/favorites stats: {exc}")
+            try:
+                self.bot._jv_data.update({"total_views": self._total_views, "all_time_stats": self._all_time_stats,
+                    "daily_history": self._daily_history, "guild_stats": self._guild_stats,
+                    "favorites": self._user_favorites, "vc_session_start": self._vc_session_start})
+                for key, value in snapshot.items():
+                    await getattr(self.config, key).set(value)
+            except (Exception, asyncio.CancelledError):
+                self._stats_dirty = True
+                raise
 
     def generate_self_signed_cert(self, cert_path, key_path):
         """Generate a self-signed SSL certificate and private key."""
@@ -1697,7 +1614,7 @@ class JuiceVaultWebRemote:
         if not await self._authenticate(request):
             return web.json_response({"error": "Unauthorized"}, status=401)
         guild = self._resolve_guild(request)
-        stats = self.get_telemetry_stats(guild_id=guild.id if guild else None)
+        stats = self.get_telemetry_stats(guild_id=guild.id if guild else None, include_history=True)
         return web.json_response({"success": True, "stats": stats})
 
     async def _api_guilds(self, request):
@@ -3090,8 +3007,10 @@ class JuiceVaultWebRemote:
                 seen.add(playlist_id)
                 playlists.append({"id": playlist_id, "name": item.get("name") or "Playlist",
                                   "songCount": item.get("songCount", len(item.get("songs") or []))})
-            likes = await account_likes(token)
-            return web.json_response({"ok": True, "playlists": playlists, "likes": likes})
+            result = {"ok": True, "playlists": playlists}
+            if request.query.get("include_likes") != "false":
+                result["likes"] = await account_likes(token)
+            return web.json_response(result, headers={"Cache-Control": "no-store"})
         except AccountError as error:
             return self._account_error(error)
 
