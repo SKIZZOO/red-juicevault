@@ -11,6 +11,7 @@ _submodules = [
     "account_client",
     "account_bridge",
     "assistant",
+    "browser_voice",
     "web_assets",
     "soundboard",
     "juicevault",

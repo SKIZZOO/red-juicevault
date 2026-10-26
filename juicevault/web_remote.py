@@ -29,6 +29,7 @@ from redbot.core.data_manager import cog_data_path
 
 from .network_safety import public_session, validate_media_url, validate_external_url
 
+from .browser_voice import MAX_AUDIO_BYTES, transcribe_audio
 from .assistant import HELP, parse_command, execute_command
 from .account_bridge import AccountBridge
 from .account_client import (AccountError, account_headers, account_request, account_user,
@@ -355,6 +356,7 @@ class JuiceVaultWebRemote:
                 add_route("/api/playback/persona", self._api_persona)
 
             app.router.add_post("/api/voice/command", self._api_voice_command)
+            app.router.add_post("/api/voice/transcribe", self._api_voice_transcribe)
             app.router.add_post("/api/category", self._api_category)
             app.router.add_get("/api/category/tracks", self._api_category_tracks)
             app.router.add_get("/api/queue", self._api_queue)
@@ -1023,7 +1025,7 @@ class JuiceVaultWebRemote:
             response = await handler(request)
         response.headers["Access-Control-Allow-Origin"] = "*"
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS, PUT, DELETE"
-        response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-JuiceVault-Token, X-JuiceVault-Account-Token, X-Guild-ID, Range, Cache-Control, Pragma, Accept"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-JuiceVault-Token, X-JuiceVault-Account-Token, X-JuiceVault-Assistant-Session, X-Guild-ID, Range, Cache-Control, Pragma, Accept"
         response.headers["Access-Control-Expose-Headers"] = "Content-Range, Content-Length, Accept-Ranges, Content-Type, X-Guild-ID"
         response.headers["Access-Control-Max-Age"] = "86400"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -1859,6 +1861,49 @@ class JuiceVaultWebRemote:
             main.set_guild_volume(guild.id, vol / 100.0)
         await self.broadcast_state(guild.id)
         return web.json_response({"success": True, "volume": vol})
+
+    async def _api_voice_transcribe(self, request):
+        if not await self._authenticate(request):
+            return web.json_response({"error": "Unauthorized"}, status=401)
+        main = self._get_main_cog()
+        if not main:
+            return web.json_response({"error": "JuiceVault is not loaded."}, status=503)
+        if request.content_type not in ("audio/webm", "audio/ogg", "audio/mp4", "audio/wav", "audio/x-wav"):
+            return web.json_response({"error": "Unsupported recording format."}, status=415)
+        if request.content_length and request.content_length > MAX_AUDIO_BYTES:
+            return web.json_response({"error": "Recording too large. Limit recordings to 12 seconds."}, status=413)
+        lock = getattr(main, "_browser_voice_lock", None)
+        if lock is None:
+            lock = main._browser_voice_lock = asyncio.Lock()
+        if lock.locked():
+            return web.json_response({"error": "Garmin is transcribing another recording. Try again in a moment."}, status=429)
+        async with lock:
+            async def read_recording():
+                audio = bytearray()
+                async for chunk in request.content.iter_chunked(32768):
+                    audio.extend(chunk)
+                    if len(audio) > MAX_AUDIO_BYTES:
+                        raise ValueError('Recording too large. Limit recordings to 12 seconds.')
+                return audio
+            try:
+                audio = await asyncio.wait_for(read_recording(), timeout=15)
+            except ValueError as error:
+                return web.json_response({"error": str(error)}, status=413)
+            except asyncio.TimeoutError:
+                return web.json_response({"error": "Recording upload timed out. Please try again."}, status=408)
+            if not audio:
+                return web.json_response({"error": "The recording was empty. Please record again."}, status=400)
+            try:
+                text = await asyncio.wait_for(transcribe_audio(main, bytes(audio)), timeout=30)
+                if not text or len(text) > 500:
+                    return web.json_response({"error": "Please record a shorter command, such as pause music."}, status=422)
+                return web.json_response({"ok": True, "text": text}, headers={"Cache-Control": "private, no-store"})
+            except ValueError as error:
+                return web.json_response({"error": str(error)}, status=422)
+            except asyncio.TimeoutError:
+                return web.json_response({"error": "Transcription timed out. Try a shorter command."}, status=504)
+            except Exception:
+                return web.json_response({"error": "The bot could not process that recording. Check FFmpeg and the voice dependencies."}, status=503)
 
     async def _api_voice_command(self, request):
         if not await self._authenticate(request):

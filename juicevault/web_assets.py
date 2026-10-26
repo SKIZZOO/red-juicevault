@@ -29,6 +29,12 @@ HTML_INDEX = """<!DOCTYPE html>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    .assistant-mic-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+    #assistantRecordBtn { background:var(--accent); color:white; border:0; border-radius:12px; padding:12px 16px; font:inherit; font-weight:600; }
+    #assistantRecordBtn[aria-pressed="true"] { background:#bc384f; }
+    #assistantMicStatus { color:var(--text-sub); font-size:12px; line-height:1.6; margin:12px 0 6px; }
+    .assistant-heard { font-size:12px; line-height:1.5; padding:10px 12px; border:1px solid var(--border); border-radius:10px; overflow-wrap:anywhere; }
+
     :root {
       --bg: #09090d;
       --surface: #111116;
@@ -2818,172 +2824,6 @@ HTML_INDEX = """<!DOCTYPE html>
       flex-shrink: 0;
     }
 
-    /* Tab Onboarding & User Guide Popup Modal */
-    .tutorial-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 2100;
-      background: rgba(6, 6, 10, 0.78);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .tutorial-modal-backdrop.active {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .tutorial-popup-card {
-      background: linear-gradient(135deg, rgba(22, 22, 32, 0.98), rgba(13, 13, 19, 0.96));
-      border: 1px solid var(--border-accent);
-      border-radius: 18px;
-      padding: 22px 22px 20px;
-      max-width: 480px;
-      width: 100%;
-      position: relative;
-      overflow: hidden;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 35px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      transform: scale(0.92) translateY(14px);
-      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    .tutorial-modal-backdrop.active .tutorial-popup-card {
-      transform: scale(1) translateY(0);
-    }
-    .tutorial-popup-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 3px;
-      background: linear-gradient(90deg, var(--accent) 0%, rgba(168, 85, 247, 0.6) 60%, transparent 100%);
-    }
-    .tutorial-popup-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-      gap: 12px;
-    }
-    .tutorial-popup-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-    .tutorial-popup-icon-box {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: var(--accent-muted);
-      border: 1px solid var(--border-accent);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--accent);
-      flex-shrink: 0;
-      box-shadow: 0 0 12px var(--accent-glow);
-    }
-    .tutorial-popup-title {
-      font-size: 0.96rem;
-      font-weight: 800;
-      color: #fff;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .tutorial-popup-sub {
-      font-size: 0.72rem;
-      color: var(--text-sub);
-      margin-top: 2px;
-    }
-    .tutorial-popup-close {
-      flex-shrink: 0;
-    }
-    .tutorial-popup-steps {
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      margin-bottom: 12px;
-    }
-    .tutorial-step-tile {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-    .tutorial-step-tile:hover {
-      border-color: rgba(255, 255, 255, 0.18);
-      background: rgba(255, 255, 255, 0.05);
-    }
-    .tutorial-step-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.67rem;
-      font-weight: 800;
-      color: var(--accent);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      font-family: 'JetBrains Mono', monospace;
-    }
-    .tutorial-step-text {
-      font-size: 0.76rem;
-      color: var(--text-muted);
-      line-height: 1.44;
-    }
-    .tutorial-step-text strong {
-      color: #f4f4f5;
-      font-weight: 600;
-    }
-    .tutorial-step-text em {
-      color: var(--text-sub);
-      font-style: normal;
-    }
-    .tutorial-popup-tip {
-      font-size: 0.72rem;
-      color: var(--text-sub);
-      background: rgba(168, 85, 247, 0.08);
-      border: 1px solid rgba(168, 85, 247, 0.22);
-      border-radius: 8px;
-      padding: 8px 12px;
-      margin-bottom: 14px;
-      line-height: 1.45;
-    }
-    .tutorial-popup-tip code {
-      color: var(--accent);
-      background: rgba(168, 85, 247, 0.18);
-      padding: 1px 5px;
-      border-radius: 4px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.7rem;
-    }
-    .tutorial-popup-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-top: 1px solid rgba(255, 255, 255, 0.07);
-      padding-top: 12px;
-      gap: 10px;
-    }
-    .tutorial-popup-badge {
-      font-size: 0.68rem;
-      color: var(--text-sub);
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-family: 'JetBrains Mono', monospace;
-    }
     .btn-tab-help {
       background: transparent;
       border: 1px solid var(--border);
@@ -3169,6 +3009,24 @@ HTML_INDEX = """<!DOCTYPE html>
       border-color: rgba(168, 85, 247, 0.4);
       color: #fff;
     }
+
+    .tutorial-modal-backdrop { position:fixed; inset:0; display:none; opacity:1; pointer-events:none; background:none; backdrop-filter:none; -webkit-backdrop-filter:none; align-items:flex-start; justify-content:flex-end; padding:88px 20px 20px; z-index:900; }
+    .tutorial-modal-backdrop.active { display:flex; pointer-events:none; }
+    .tutorial-popup-card { pointer-events:auto; width:380px; max-width:100%; max-height:calc(100dvh - 108px); overflow:auto; background:#15131d; border:1px solid #3d334c; border-radius:20px; padding:22px; transform:none; box-shadow:0 20px 65px #0009; }
+    .tutorial-modal-backdrop.active .tutorial-popup-card { transform:none; }
+    .guide-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:22px; }
+    .guide-header span { font:10px 'JetBrains Mono',monospace; letter-spacing:1.5px; color:var(--accent); }
+    .guide-topic-label { display:block; font-size:11px; color:var(--text-sub); margin-bottom:8px; }
+    #guideTopic { width:100%; background:#0d0d14; color:#eee; border:1px solid var(--border); border-radius:10px; padding:11px; font:inherit; font-size:13px; }
+    #tutModalTitle { font-size:23px; letter-spacing:-.6px; margin:22px 0 6px; }
+    .guide-subtitle { color:var(--text-sub); font-size:13px; margin-bottom:20px; }
+    .guide-step { display:flex; gap:12px; padding:15px 0; border-bottom:1px solid var(--border); }
+    .guide-step-number { flex:0 0 25px; height:25px; display:grid; place-items:center; border-radius:8px; background:var(--accent-muted); color:var(--accent); font-size:11px; }
+    .guide-step strong { font-size:13px; } .guide-step p { font-size:12px; line-height:1.7; color:var(--text-sub); margin:5px 0 0; }
+    .guide-tip { padding:13px; border-radius:10px; background:#211a2e; color:#d3c6e5; font-size:12px; line-height:1.7; margin:18px 0; }
+    .guide-action { background:var(--accent); color:white; font:inherit; font-size:13px; font-weight:600; border:0; border-radius:10px; padding:12px 16px; width:100%; }
+    .guide-footer { font-size:10px; color:var(--text-sub); line-height:1.6; margin:12px 0 0; }
+    @media(max-width:599px) { .tutorial-modal-backdrop { padding:74px 10px 12px; } .tutorial-popup-card { width:100%; max-height:calc(100dvh - 86px); padding:18px; } }
   </style>
 
   <style id="roomRefresh">
@@ -3371,6 +3229,7 @@ HTML_INDEX = """<!DOCTYPE html>
       <div class="header-meta">
         <div class="topbar-connection" role="status" aria-label="Bot connection"><span class="status-dot" id="connDot"></span><span id="connLabel">Connecting</span></div>
         <button class="status-badge topbar-server" id="guildBadge" onclick="openGuildModal()" title="Switch Discord server" aria-label="Switch Discord server"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span id="guildBadgeName">Select server</span><span class="topbar-chevron" aria-hidden="true">⌄</span></button>
+        <button class="status-badge resync-btn" id="headerHelpBtn" onclick="openTutorialPopup('queue')" title="Help & guides" aria-label="Help and guides"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-1.2.6-1.8 1.1-1.8 2.3M12 17h.01"/></svg></button>
         <button class="status-badge resync-btn" id="btnResync" onclick="triggerManualResync()" title="Resync Live State with Bot" aria-label="Resync playback"><svg class="icon-svg resync-icon" id="resyncIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.6-2L20 8M4 16l2.3 3A7 7 0 0 0 18 17"/></svg></button>
         <button class="status-badge header-user-badge" id="headerUserBadge" onclick="openUserModal()" title="Your juice.v account" aria-label="Your juice.v account"><span class="topbar-account-icon" id="headerAccountIcon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg></span><img id="headerUserAvatar" class="header-user-avatar" hidden alt="" onerror="this.hidden=true;document.getElementById('headerAccountIcon').hidden=false;"><span id="headerUserName">Connect account</span></button>
       </div>
@@ -4262,12 +4121,12 @@ HTML_INDEX = """<!DOCTYPE html>
 
                 <div class="setting-row">
                   <div class="setting-info">
-                    <div class="setting-label">Show guides again</div>
-                    <div class="setting-desc">Bring back the short guides for each part of the remote.</div>
+                    <div class="setting-label">Help & guides</div>
+                    <div class="setting-desc">Open short instructions for playback, accounts and Garmin.</div>
                   </div>
                   <div class="setting-action">
                     <button class="btn-kinetic btn-flat" style="padding:6px 12px; font-size:0.75rem;" onclick="resetAllTabTutorials()">
-                      Reset Popups
+                      Open help
                     </button>
                   </div>
                 </div>
@@ -4323,39 +4182,21 @@ HTML_INDEX = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- Tab Tutorial / User Onboarding Popup Modal -->
-  <div class="tutorial-modal-backdrop" id="tutorialModal" onclick="if(event.target===this) closeTutorialPopup()">
-    <div class="tutorial-popup-card">
-      <div class="tutorial-popup-header">
-        <div class="tutorial-popup-title-wrap">
-          <div class="tutorial-popup-icon-box" id="tutModalIcon">
-            <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          </div>
-          <div>
-            <div class="tutorial-popup-title" id="tutModalTitle">Tab Guide &amp; Walkthrough</div>
-            <div class="tutorial-popup-sub" id="tutModalSub">Feature tips and quick controls</div>
-          </div>
-        </div>
-        <button class="btn-kinetic btn-circle btn-action-sm tutorial-popup-close" onclick="closeTutorialPopup()" title="Close guide (Esc)">
-          <svg class="icon-svg" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-
-      <div class="tutorial-popup-steps" id="tutModalSteps"></div>
-
-      <div class="tutorial-popup-tip" id="tutModalTip"></div>
-
-      <div class="tutorial-popup-footer">
-        <span class="tutorial-popup-badge">
-          <svg class="icon-svg" style="width:11px;height:11px;" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-          <span id="tutModalFooterNote">First-Time Tab Tour • Shown 1 Time</span>
-        </span>
-        <button class="btn-kinetic btn-primary" onclick="closeTutorialPopup()" style="padding:8px 18px; font-weight:700; font-size:0.8rem;">
-          <span>Got it, explore!</span>
-        </button>
-      </div>
-    </div>
-  </div>
+  <!-- On-demand help; the player stays usable while this panel is open. -->
+  <aside class="tutorial-modal-backdrop" id="tutorialModal" aria-hidden="true">
+    <section class="tutorial-popup-card" role="dialog" aria-modal="false" aria-labelledby="tutModalTitle">
+      <div class="guide-header"><span>JUICEVAULT / HELP</span><button class="btn-kinetic btn-flat" onclick="closeTutorialPopup()" aria-label="Close guide">Close</button></div>
+      <label class="guide-topic-label" for="guideTopic">What would you like help with?</label>
+      <select id="guideTopic" onchange="openTutorialPopup(this.value)">
+        <option value="queue">Playback & queue</option><option value="search">Search</option><option value="library">Library & account</option>
+        <option value="garmin">Garmin & microphone</option><option value="soundboard">Soundboard</option><option value="shortcuts">Quick controls</option><option value="settings">Settings</option>
+      </select>
+      <h2 id="tutModalTitle">Playback & queue</h2><p id="tutModalSub" class="guide-subtitle"></p>
+      <div id="tutModalSteps"></div><p id="tutModalTip" class="guide-tip"></p>
+      <button id="guideAction" class="btn-kinetic guide-action">Open queue</button>
+      <p class="guide-footer">Here when you need it. Guides never open automatically.</p>
+    </section>
+  </aside>
 
   <!-- EQ Preset Bottom Sheet -->
   <div class="sheet-backdrop" id="eqSheet" onclick="if(event.target===this) closeEqModal()">
@@ -4983,7 +4824,7 @@ HTML_INDEX = """<!DOCTYPE html>
         <div><div style="font-size:10px;letter-spacing:2px;color:var(--accent);">JUICEVAULT ASSISTANT</div><h2 id="assistantTitle" style="margin:8px 0;">Hey, Garmin.</h2></div>
         <button class="btn-kinetic btn-flat" onclick="closeAssistant()" aria-label="Close assistant">Close</button>
       </div>
-      <p style="color:var(--text-sub);font-size:13px;line-height:1.6;">Your music, in your words. Type a request or enable your microphone and say “Garmin” followed by a command.</p>
+      <p style="color:var(--text-sub);font-size:13px;line-height:1.6;">Type a request or tap Speak a command. For hands-free listening, enable the browser microphone and say “Garmin” first.</p>
       <div id="assistantReply" role="status" aria-live="polite" style="padding:18px;border-radius:14px;background:var(--accent-muted,#291e3c);line-height:1.6;margin:20px 0;">Ready when you are. Try “rewind twenty seconds” or “what is playing?”</div>
       <div id="assistantDecision" style="display:none;gap:8px;margin-bottom:16px;">
         <button class="btn-kinetic btn-flat" onclick="executeVoiceCommand('yes')">Yes, continue</button>
@@ -4998,8 +4839,14 @@ HTML_INDEX = """<!DOCTYPE html>
         <button class="btn-kinetic btn-flat" onclick="executeVoiceCommand('rewind twenty seconds')">Rewind 20s</button>
         <button class="btn-kinetic btn-flat" onclick="executeVoiceCommand('help')">Commands</button>
       </div>
-      <button class="btn-kinetic btn-flat" onclick="toggleVoiceRecognition()">Toggle microphone</button>
-      <p style="font-size:11px;color:var(--text-sub);line-height:1.6;">Commands control the selected Discord server. Favorites use your connected juice.v account. Microphone support depends on your browser.</p>
+      <div class="assistant-mic-actions">
+        <button id="assistantRecordBtn" class="btn-kinetic" onclick="toggleCommandRecording()" aria-pressed="false">Speak a command</button>
+        <button id="assistantHandsFreeBtn" class="btn-kinetic btn-flat" onclick="toggleVoiceRecognition()" aria-pressed="false">Enable hands-free</button>
+        <button class="btn-kinetic btn-flat" onclick="openTutorialPopup('garmin')">Microphone help</button>
+      </div>
+      <div id="assistantMicStatus" role="status" aria-live="polite">Microphone off. Tap Speak a command to start.</div>
+      <div id="assistantHeard" class="assistant-heard">Your transcript will appear here.</div>
+      <p style="font-size:11px;color:var(--text-sub);line-height:1.6;">Speak records up to 12 seconds and sends the audio to your bot for transcription. Hands-free uses your browser’s speech service. Commands control the selected Discord server.</p>
     </section>
   </div>
 
@@ -5201,8 +5048,7 @@ HTML_INDEX = """<!DOCTYPE html>
       if (tabId === 'shortcuts') renderShortcuts();
       if (tabId === 'settings') renderSettingsUI();
       if (navigator.vibrate) navigator.vibrate(8);
-      // Animated 1-time tutorial popup over UI
-      maybeShowTabTutorialPopup(tabId);
+      // Help stays available from Guide buttons without interrupting navigation.
     }
 
     function switchMobileNav(tabId) {
@@ -8406,145 +8252,67 @@ HTML_INDEX = """<!DOCTYPE html>
     // Interactive Tab Tutorials & Popup Guides
     // ==========================================
     const TAB_TUTORIALS = {
-      search: {
-        title: 'Track Search & Discovery Guide',
-        sub: 'Search 3,800+ lossless archive songs or stream online',
-        icon: '<svg class="icon-svg" style="width:18px;height:18px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
-        steps: [
-          { badge: 'STEP 1 • QUERY', text: 'Type any title, artist, or album and press <strong>Search</strong>.' },
-          { badge: 'STEP 2 • SOURCES', text: 'Toggle between <strong>JuiceVault Archive</strong> (instant lossless) and <strong>Online</strong> (YouTube & SoundCloud).' },
-          { badge: 'STEP 3 • 1-CLICK QUEUE', text: 'Click any song row to immediately add to the Discord VC queue.' }
-        ],
-        tip: '💡 Tip: Press <code>/</code> anywhere on desktop to focus the search field instantly.'
-      },
-      library: {
-        title: 'Collections & Library Guide',
-        sub: 'Curated discography, JuiceVault account playlists & favorites',
-        icon: '<svg class="icon-svg" style="width:18px;height:18px;" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
-        steps: [
-          { badge: 'STEP 1 • CHOOSE COLLECTION', text: 'Select curated eras (e.g. <em>Death Race For Love</em>, <em>Studio Sessions</em>, <em>Unreleased Bangers</em>).' },
-          { badge: 'STEP 2 • SHUFFLE & PLAY', text: 'Click <strong>Shuffle & Play</strong> on any collection to load hundreds of tracks into Discord VC.' },
-          { badge: 'STEP 3 • ACCOUNT PLAYLISTS', text: 'Sign in to JuiceVault.xyz to sync your personal cloud playlists and liked tracks.' }
-        ],
-        tip: '💡 Tip: Switching collections does not stop active playback until you trigger Shuffle & Play.'
-      },
-      soundboard: {
-        title: 'Discord Soundboard & Audition Guide',
-        sub: '50 meme sounds with voice ducking & local preview',
-        icon: '<svg class="icon-svg" style="width:18px;height:18px;" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>',
-        steps: [
-          { badge: 'STEP 1 • INSTANT TRIGGER', text: 'Click any pad to play on Discord VC. Music automatically ducks or pauses, then resumes.' },
-          { badge: 'STEP 2 • LOCAL AUDITION', text: 'Enable <strong>Play preview locally</strong> to test sounds in your headphones first.' },
-          { badge: 'STEP 3 • LIVE FILTER', text: 'Use the filter input to instantly find clips like <em>bruh</em>, <em>airhorn</em>, or <em>vine_boom</em>.' }
-        ],
-        tip: '💡 Tip: Click <strong>Stop Sound</strong> or "Resume Song" to immediately return to music.'
-      },
-      shortcuts: {
-        title: 'Hotkeys & Remote Controls Guide',
-        sub: 'Desktop keys, headphone media session & webhook REST API',
-        icon: '<svg class="icon-svg" style="width:18px;height:18px;" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
-        steps: [
-          { badge: 'STEP 1 • KEYBOARD HOTKEYS', text: 'Press <strong>Space</strong> for Play/Pause, <strong>Shift+→</strong> to Skip, <strong>M</strong> to Mute, and <strong>↑ / ↓</strong> for Volume.' },
-          { badge: 'STEP 2 • MEDIA CONTROLS', text: 'Wireless headphones, keyboard volume dials, and mobile lockscreens control the bot directly.' },
-          { badge: 'STEP 3 • WEBHOOK REST API', text: 'Copy 1-click webhook URLs for Siri Shortcuts, back-taps, or Stream Deck buttons.' }
-        ],
-        tip: '💡 Tip: Hotkeys operate globally anywhere on the web remote without needing to click the player.'
-      },
-      settings: {
-        title: 'Settings guide',
-        sub: 'Playback, appearance, account and storage preferences',
-        icon: '<svg class="icon-svg" style="width:18px;height:18px;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
-        steps: [
-          { badge: 'AUDIO', text: 'Choose streaming stability, volume scrolling, previews, and media-key controls.' },
-          { badge: 'APPEARANCE', text: 'Choose your accent color, artwork shape, background blur, and ambient waves.' },
-          { badge: 'ACCOUNT & GARMIN', text: 'Connect juice.v, refresh your likes, and copy the Discord command to link Garmin.' },
-          { badge: 'STORAGE & RESET', text: 'Clear saved playback snapshots or restore the preferences on this page.' }
-        ],
-        tip: 'Preferences save automatically on this device.'
-      },
-      queue: {
-        title: 'Queue & Playback Flow Guide',
-        sub: 'Manage live requests, upcoming archive & playback history',
-        icon: '<svg class="icon-svg" style="width:18px;height:18px;" viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
-        steps: [
-          { badge: 'STEP 1 • REQUEST PRIORITY', text: 'User-requested tracks sit at the top of the queue and play with highest priority.' },
-          { badge: 'STEP 2 • UPCOMING ARCHIVE', text: 'Upcoming archive songs automatically fill in when no user requests remain.' },
-          { badge: 'STEP 3 • QUEUE ACTIONS', text: 'Tap any queued track for options to Play Right Now, Move to Next, or Remove.' }
-        ],
-        tip: '💡 Tip: Audio plays lossless PCM stream directly synchronized with your Discord voice channel.'
-      }
+      queue: {title:'Playback & queue',sub:'Choose what plays next.',steps:[
+        ['Start with Discord','Join a voice channel and start JuiceVault there. Select the same server in the remote.'],
+        ['Control your session','Play, pause and skip from the player. Drag the timeline to seek within a song.'],
+        ['Manage the queue','Requested tracks play before the archive. Use Manage on a track to move, remove or play it next.']],tip:'Listen Live plays the session on this device. It is separate from Discord playback.',tab:'queue',action:'Open queue'},
+      search: {title:'Find a song',sub:'Search, choose, then queue.',steps:[
+        ['Choose a source','Use the archive for JuiceVault tracks. Choose online search when you want an external source.'],
+        ['Search by title','Enter a song or artist and press Search. Review the results before adding a track.'],
+        ['Add your request','Choose a result to queue it for the selected Discord server.']],tip:'Press / on desktop to open the search field.',tab:'search',action:'Open search'},
+      library: {title:'Your library',sub:'Collections, liked songs and playlists.',steps:[
+        ['Browse a collection','Pick the archive category you want to explore.'],
+        ['Connect juice.v','Sign in through Account to load your liked songs and playlists.'],
+        ['Link Discord for Garmin','In Account, create a Garmin link and run the displayed command from your Discord account.']],tip:'Website favorites use your signed-in account. Discord favorites use the linked speaker or clicker.',tab:'categories',action:'Open library'},
+      soundboard: {title:'Soundboard',sub:'Preview a clip, then play it for the room.',steps:[
+        ['Find a clip','Use the filter to narrow the sound pads.'],
+        ['Check local preview','Settings > Audio controls whether clips are previewed on this device.'],
+        ['Play or stop','A sound pad plays into Discord. Use Stop Sound to end the clip.']],tip:'Choose preview volume in Settings > Audio.',tab:'soundboard',action:'Open soundboard'},
+      shortcuts: {title:'Quick controls',sub:'Keyboard and device shortcuts.',steps:[
+        ['Use the player','Space toggles playback when you are not typing in an input.'],
+        ['Seek or skip','Left and Right seek. Hold Shift with an arrow to change tracks.'],
+        ['Create your own shortcut','The Shortcuts page provides controller links. Treat links containing your remote token as private.']],tip:'Media-key and lock-screen support depend on your browser and device.',tab:'shortcuts',action:'Open shortcuts'},
+      settings: {title:'Make it yours',sub:'Four sections, saved on this device.',steps:[
+        ['Audio','Choose streaming stability, sound previews and media-key controls. Try Stable if the web stream drops out.'],
+        ['Appearance','Adjust the accent, artwork and background.'],
+        ['Account & storage','Connect juice.v or manage saved playback data. Read the description before using a reset action.']],tip:'Most preferences save immediately. Help is always available from the question-mark button.',tab:'settings',action:'Open settings'},
+      garmin: {title:'Speak to Garmin',sub:'Two ways to use your microphone.',steps:[
+        ['Tap to speak','Choose Speak a command, allow the site microphone, say pause music, then press Stop & send. No wake word is required.'],
+        ['Check what was heard','Your transcript appears in Garmin. Recordings go to the bot for local transcription or its configured speech providers.'],
+        ['Try hands-free','Enable hands-free and say Garmin, skip. This uses the browser speech service; if it fails, use Speak a command or type.']],tip:'Microphones require HTTPS or localhost. If access is denied, allow the microphone in the address-bar site permissions and check your input device.',action:'Open Garmin'}
     };
-
-    function openTutorialPopup(tabKey, isAuto = false) {
+    let tutorialPreviousFocus = null;
+    function openTutorialPopup(tabKey) {
       if (tabKey === 'categories') tabKey = 'library';
       if (tabKey === 'sounds') tabKey = 'soundboard';
-      const data = TAB_TUTORIALS[tabKey];
-      if (!data) return;
-
+      const data = TAB_TUTORIALS[tabKey] || TAB_TUTORIALS.queue;
       const modal = document.getElementById('tutorialModal');
-      if (!modal) return;
-
-      const iconEl = document.getElementById('tutModalIcon');
-      if (iconEl) iconEl.innerHTML = data.icon;
-      const titleEl = document.getElementById('tutModalTitle');
-      if (titleEl) titleEl.textContent = data.title;
-      const subEl = document.getElementById('tutModalSub');
-      if (subEl) subEl.textContent = data.sub;
-
-      const stepsContainer = document.getElementById('tutModalSteps');
-      if (stepsContainer) {
-        stepsContainer.innerHTML = data.steps.map(s => `
-          <div class="tutorial-step-tile">
-            <div class="tutorial-step-badge">
-              <svg class="icon-svg" style="width:11px;height:11px;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-              ${escapeHtml(s.badge)}
-            </div>
-            <div class="tutorial-step-text">${s.text}</div>
-          </div>
-        `).join('');
-      }
-
-      const tipEl = document.getElementById('tutModalTip');
-      if (tipEl) tipEl.innerHTML = data.tip;
-
-      const noteEl = document.getElementById('tutModalFooterNote');
-      if (noteEl) noteEl.textContent = isAuto ? 'First-Time Tab Tour • Shown 1 Time' : 'Tab Guide & Walkthrough';
-
-      modal.classList.add('active');
+      if (!modal.classList.contains('active')) tutorialPreviousFocus = document.activeElement;
+      document.getElementById('guideTopic').value = TAB_TUTORIALS[tabKey] ? tabKey : 'queue';
+      document.getElementById('tutModalTitle').textContent = data.title;
+      document.getElementById('tutModalSub').textContent = data.sub;
+      document.getElementById('tutModalSteps').innerHTML = data.steps.map((step,index) =>
+        `<div class="guide-step"><span class="guide-step-number">${index+1}</span><div><strong>${escapeHtml(step[0])}</strong><p>${escapeHtml(step[1])}</p></div></div>`).join('');
+      document.getElementById('tutModalTip').textContent = data.tip;
+      const action = document.getElementById('guideAction');
+      action.textContent = data.action;
+      action.onclick = () => { closeTutorialPopup(); if (data.tab) switchTab(data.tab); else openAssistant(); };
+      modal.classList.add('active'); modal.setAttribute('aria-hidden','false');
+      document.getElementById('guideTopic').focus();
     }
-
     function closeTutorialPopup() {
       const modal = document.getElementById('tutorialModal');
-      if (modal) modal.classList.remove('active');
+      modal.classList.remove('active'); modal.setAttribute('aria-hidden','true');
+      if (tutorialPreviousFocus?.isConnected) tutorialPreviousFocus.focus();
     }
-
-    function maybeShowTabTutorialPopup(tabKey) {
-      if (tabKey === 'categories') tabKey = 'library';
-      if (tabKey === 'sounds') tabKey = 'soundboard';
-      if (!TAB_TUTORIALS[tabKey]) return;
-      try {
-        const key = 'jv_popup_seen_' + tabKey;
-        if (localStorage.getItem(key) === 'true') return;
-        localStorage.setItem(key, 'true');
-        setTimeout(() => {
-          openTutorialPopup(tabKey, true);
-        }, 260);
-      } catch (e) {}
-    }
-
-    function resetAllTabTutorials() {
-      ['search', 'library', 'soundboard', 'shortcuts', 'settings', 'queue'].forEach(k => {
-        try {
-          localStorage.removeItem('jv_popup_seen_' + k);
-          localStorage.removeItem('jv_guide_dismissed_' + k);
-        } catch (e) {}
-      });
-      showToast('All tab tutorials & walkthrough popups restored');
-    }
-
-    function initTabTutorials() {
-      // Kept for settings reset backwards compatibility
-    }
+    function maybeShowTabTutorialPopup() { /* Guides open only when requested. */ }
+    function resetAllTabTutorials() { openTutorialPopup('queue'); }
+    function initTabTutorials() { /* Compatibility with saved settings. */ }
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && document.getElementById('tutorialModal').classList.contains('active')) {
+        event.preventDefault(); event.stopImmediatePropagation(); closeTutorialPopup();
+      }
+    }, true);
 
     function updateFavoriteButtonState() {
       const favBtn = document.getElementById('btnFavoriteSong');
@@ -10229,143 +9997,212 @@ HTML_INDEX = """<!DOCTYPE html>
     let voiceWakeActiveUntil = 0;
 
     function isVoiceSupported() {
-      return ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+      return typeof (window.SpeechRecognition || window.webkitSpeechRecognition) === 'function';
     }
 
+    let voiceRequested = false;
+    let voiceStarting = false;
+    let voiceStartTimer = null;
+    let voiceRetries = 0;
+    let commandCapture = null;
+    let commandCapturePending = false;
+    let commandCaptureBusy = false;
+    let commandCaptureGeneration = 0;
+    let commandTranscribeAbort = null;
+
+    function microphoneStatus(message) {
+      document.getElementById('assistantMicStatus').textContent = message;
+      const hud = document.getElementById('voiceFeedback');
+      if (hud) hud.textContent = message;
+      const button = document.getElementById('assistantHandsFreeBtn');
+      const enabled = voiceRequested || voiceIsListening || voiceStarting;
+      button.textContent = enabled ? 'Stop hands-free' : 'Enable hands-free';
+      button.setAttribute('aria-pressed', String(enabled));
+      const handsFree = document.getElementById('voiceHandsFreeStatus');
+      if (handsFree) handsFree.textContent = enabled ? 'Hands-Free: ON' : 'Hands-Free: OFF';
+    }
+    function microphoneError(error) {
+      const code = typeof error === 'string' ? error : error.name;
+      return ({
+        NotAllowedError:'Microphone permission was denied. Allow the microphone for this site in the address-bar permissions, then try again.',
+        'not-allowed':'Microphone permission was denied. Allow the microphone for this site in the address-bar permissions, then try again.',
+        'service-not-allowed':'Your browser speech service is unavailable. Use Speak a command instead.',
+        NotFoundError:'No microphone was found. Connect a microphone and check your browser’s input device.',
+        'audio-capture':'The browser cannot access a microphone. Check the input device or use Speak a command.',
+        NotReadableError:'The microphone is busy or unavailable. Check your input device and other apps using it.',
+        network:'The browser speech service could not connect. Use Speak a command to transcribe on the bot instead.',
+        'language-not-supported':'English speech recognition is unavailable in this browser. Use Speak a command instead.'
+      })[code] || 'The microphone could not start. Check site permissions and try Speak a command.';
+    }
     function initVoiceRecognition() {
       if (!isVoiceSupported()) return null;
       if (voiceRecognition) return voiceRecognition;
-
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       const rec = new SpeechRec();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.maxAlternatives = 1;
-
-      rec.lang = 'en-US';
-
-      rec.onstart = function() {
-        voiceIsListening = true;
-        updateVoiceUIState(true, 'Listening... Say "Garmin" (e.g. "Garmin, skip")');
+      rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1; rec.lang = 'en-US';
+      rec.onstart = () => {
+        clearTimeout(voiceStartTimer);
+        voiceStarting = false; voiceIsListening = true;
+        if (!voiceRequested) { try { rec.abort(); } catch (_) {} return; }
+        updateVoiceUIState(true, 'Hands-free is listening. Say “Garmin” followed by your command.');
       };
-
-      rec.onresult = function(event) {
-        let finalTranscript = '';
-        let interimTranscript = '';
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-          const item = event.results[i];
-          if (item.isFinal) {
-            finalTranscript += item[0].transcript;
-          } else {
-            interimTranscript += item[0].transcript;
-          }
+      rec.onresult = event => {
+        let finalText = '', interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const result = event.results[i];
+          if (result.isFinal) finalText += result[0].transcript + ' '; else interim += result[0].transcript + ' ';
         }
-
-        const displayText = finalTranscript || interimTranscript;
-        if (displayText) {
-          const transEl = document.getElementById('voiceTranscript');
-          if (transEl) transEl.innerText = `"${displayText.trim()}"`;
+        const text = (finalText || interim).trim();
+        if (text) {
+          document.getElementById('assistantHeard').textContent = 'Heard: ' + text;
+          document.getElementById('voiceTranscript').textContent = text;
         }
-
-        if (finalTranscript.trim()) {
-          voiceLastHeardTime = Date.now();
-          handleVoiceInput(finalTranscript.trim().toLowerCase());
+        if (finalText.trim() && voiceRequested) {
+          voiceRetries = 0; voiceLastHeardTime = Date.now(); handleVoiceInput(finalText.trim());
         }
       };
-
-      rec.onerror = function(event) {
-        console.warn('Voice recognition error:', event.error);
-        if (event.error === 'not-allowed') {
-          showToast('Microphone access denied for Voice Control');
-          stopVoiceRecognition();
+      rec.onerror = event => {
+        if (event.error === 'no-speech' || event.error === 'aborted') return;
+        voiceRequested = false; voiceHandsFreeMode = false; voiceStarting = false; voiceIsListening = false;
+        clearTimeout(voiceRestartTimer); clearTimeout(voiceStartTimer);
+        updateVoiceUIState(false, microphoneError(event.error));
+        try { rec.abort(); } catch (_) {}
+      };
+      rec.onend = () => {
+        clearTimeout(voiceStartTimer);
+        voiceIsListening = false; voiceStarting = false;
+        if (!voiceRequested) return;
+        if (voiceRetries >= 3) {
+          voiceRequested = false; voiceHandsFreeMode = false;
+          updateVoiceUIState(false, 'Hands-free stopped after repeated interruptions. Tap Enable hands-free to retry, or use Speak a command.');
           return;
         }
-        const fbEl = document.getElementById('voiceFeedback');
-        if (fbEl && voiceIsListening) {
-          fbEl.innerText = `Status: ${event.error}`;
-        }
+        const delay = Math.min(4000, 500 * (2 ** voiceRetries++));
+        microphoneStatus('Hands-free was interrupted. Reconnecting…');
+        clearTimeout(voiceRestartTimer);
+        voiceRestartTimer = setTimeout(() => { if (voiceRequested) startVoiceListening(); }, delay);
       };
-
-      rec.onend = function() {
-        voiceIsListening = false;
-        const hud = document.getElementById('voiceCmdHud');
-        const isHudVisible = hud && hud.style.display !== 'none';
-        if (voiceHandsFreeMode || isHudVisible) {
-          clearTimeout(voiceRestartTimer);
-          voiceRestartTimer = setTimeout(() => {
-            const h = document.getElementById('voiceCmdHud');
-            if (voiceHandsFreeMode || (h && h.style.display !== 'none')) {
-              startVoiceListening();
-            }
-          }, 250);
-        } else {
-          updateVoiceUIState(false, 'Voice recognition paused');
-        }
-      };
-
       voiceRecognition = rec;
-      return voiceRecognition;
+      return rec;
     }
-
     function toggleVoiceRecognition() {
-      if (!isVoiceSupported()) {
-        showToast('Speech Recognition not supported in this browser. Use Chrome or Safari.');
-        return;
-      }
-      if (voiceIsListening || voiceHandsFreeMode) {
-        stopVoiceRecognition();
-      } else {
-        startVoiceRecognition();
-      }
+      if (voiceRequested || voiceStarting || voiceIsListening) stopVoiceRecognition(); else startVoiceRecognition();
     }
-
     function startVoiceRecognition() {
-      const hud = document.getElementById('voiceCmdHud');
-      if (hud) hud.style.display = 'flex';
-
+      if (!window.isSecureContext) { microphoneStatus('Microphone access requires HTTPS or localhost. Open the HTTPS remote address.'); return; }
+      if (!isVoiceSupported()) { microphoneStatus('This browser has no hands-free speech service. Use Speak a command instead.'); return; }
+      if (commandCapture || commandCapturePending || commandCaptureBusy) { microphoneStatus('Finish your recorded command before enabling hands-free.'); return; }
+      voiceRequested = true; voiceHandsFreeMode = true; voiceRetries = 0;
+      document.getElementById('voiceCmdHud').style.display = 'flex';
+      startVoiceListening();
+    }
+    function startVoiceListening() {
+      if (!voiceRequested || voiceStarting || voiceIsListening) return;
       const rec = initVoiceRecognition();
       if (!rec) return;
-
       try {
+        voiceStarting = true;
+        microphoneStatus('Connecting to the browser speech service. Allow microphone access if asked.');
         rec.start();
-        updateVoiceUIState(true, 'Listening... Say "Garmin" + command');
-      } catch (e) {
-        try { rec.stop(); setTimeout(() => rec.start(), 200); } catch (_) {}
+        voiceStartTimer = setTimeout(() => {
+          if (!voiceStarting) return;
+          voiceRequested = false; voiceHandsFreeMode = false; voiceStarting = false;
+          try { rec.abort(); } catch (_) {}
+          updateVoiceUIState(false, 'The browser speech service did not start. Use Speak a command instead.');
+        }, 10000);
+      } catch (error) {
+        voiceRequested = false; voiceHandsFreeMode = false; voiceStarting = false;
+        updateVoiceUIState(false, microphoneError(error));
       }
     }
-
     function stopVoiceRecognition() {
-      voiceHandsFreeMode = false;
-      voiceWakeActiveUntil = 0;
-      clearTimeout(voiceRestartTimer);
-      if (voiceRecognition) {
-        try { voiceRecognition.stop(); } catch (e) {}
-      }
-      voiceIsListening = false;
-      const hud = document.getElementById('voiceCmdHud');
-      if (hud) hud.style.display = 'none';
-      updateVoiceUIState(false, 'Voice recognition closed');
+      voiceRequested = false; voiceHandsFreeMode = false; voiceStarting = false; voiceIsListening = false; voiceWakeActiveUntil = 0;
+      clearTimeout(voiceRestartTimer); clearTimeout(voiceStartTimer);
+      if (voiceRecognition) { try { voiceRecognition.abort(); } catch (_) {} }
+      document.getElementById('voiceCmdHud').style.display = 'none';
+      updateVoiceUIState(false, 'Microphone off. Tap Speak a command to start.');
     }
+    function toggleVoiceHandsFree() { toggleVoiceRecognition(); }
 
-    function startVoiceListening() {
-      if (!voiceRecognition) initVoiceRecognition();
+    function updateRecordButton() {
+      const button = document.getElementById('assistantRecordBtn');
+      button.disabled = commandCapturePending || commandCaptureBusy;
+      button.textContent = commandCapture ? 'Stop & send' : commandCaptureBusy ? 'Transcribing…' : commandCapturePending ? 'Waiting for microphone…' : 'Speak a command';
+      button.setAttribute('aria-pressed', String(!!commandCapture));
+    }
+    function cancelCommandRecording() {
+      commandCaptureGeneration++;
+      if (commandTranscribeAbort) commandTranscribeAbort.abort();
+      if (commandCapture) {
+        commandCapture.send = false;
+        commandCapture.stream.getTracks().forEach(track => track.stop());
+        if (commandCapture.recorder.state !== 'inactive') commandCapture.recorder.stop();
+      }
+    }
+    async function toggleCommandRecording() {
+      if (commandCapture) { commandCapture.recorder.stop(); return; }
+      if (commandCapturePending || commandCaptureBusy || assistantBusy) return;
+      if (!window.isSecureContext) { microphoneStatus('Microphone access requires HTTPS or localhost. Open the HTTPS remote address.'); return; }
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        microphoneStatus('Audio recording is unavailable in this browser. Try an up-to-date browser or type your command.'); return;
+      }
+      stopVoiceRecognition();
+      commandCapturePending = true; updateRecordButton();
+      const generation = ++commandCaptureGeneration;
+      microphoneStatus('Allow microphone access if asked. Recording starts only after permission is granted.');
+      let stream;
       try {
-        voiceRecognition.start();
-        updateVoiceUIState(true, 'Hands-Free continuous listening active');
-      } catch (e) {}
-    }
-
-    function toggleVoiceHandsFree() {
-      voiceHandsFreeMode = !voiceHandsFreeMode;
-      const btn = document.getElementById('voiceHandsFreeBtn');
-      const status = document.getElementById('voiceHandsFreeStatus');
-      if (btn) btn.classList.toggle('active', voiceHandsFreeMode);
-      if (status) status.innerText = voiceHandsFreeMode ? 'Hands-Free: ON' : 'Hands-Free: OFF';
-
-      if (voiceHandsFreeMode && !voiceIsListening) {
-        startVoiceRecognition();
+        stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+        if (generation !== commandCaptureGeneration) { stream.getTracks().forEach(track => track.stop()); return; }
+        const mime = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(type => MediaRecorder.isTypeSupported(type));
+        const recorder = new MediaRecorder(stream, mime ? {mimeType:mime} : undefined);
+        const capture = {recorder,stream,chunks:[],size:0,send:true,generation,started:Date.now()};
+        commandCapture = capture;
+        recorder.ondataavailable = event => {
+          if (event.data.size) { capture.size += event.data.size; capture.chunks.push(event.data); }
+          if (capture.size > 1024 * 1024) { capture.send = false; if (recorder.state !== 'inactive') recorder.stop(); microphoneStatus('Recording too large. Try a shorter command.'); }
+        };
+        recorder.onerror = () => { capture.send = false; stream.getTracks().forEach(track => track.stop()); if (recorder.state !== 'inactive') recorder.stop(); microphoneStatus('Recording failed. Check the microphone and try again.'); };
+        recorder.onstop = async () => {
+          clearTimeout(capture.limit); clearInterval(capture.ticker);
+          stream.getTracks().forEach(track => track.stop());
+          if (commandCapture === capture) commandCapture = null;
+          updateRecordButton();
+          if (!capture.send || generation !== commandCaptureGeneration) return;
+          commandCaptureBusy = true; updateRecordButton();
+          microphoneStatus('Transcribing your command on the bot…');
+          const abort = new AbortController(); commandTranscribeAbort = abort;
+          const deadline = setTimeout(() => abort.abort(), 40000);
+          try {
+            const audio = new Blob(capture.chunks, {type:recorder.mimeType || capture.chunks[0]?.type || 'audio/webm'});
+            if (!audio.size) throw new Error('The recording was empty. Try again.');
+            const response = await fetch('/api/voice/transcribe?' + apiQuery(), {
+              method:'POST',headers:{'Content-Type':audio.type},body:audio,signal:abort.signal,cache:'no-store'
+            });
+            const data = await response.json();
+            if (!response.ok || data.error) throw new Error(data.error || 'Transcription failed.');
+            if (generation !== commandCaptureGeneration) return;
+            document.getElementById('assistantHeard').textContent = 'Heard: ' + data.text;
+            microphoneStatus('Command heard. Microphone is off.');
+            await executeVoiceCommand(data.text);
+          } catch (error) {
+            if (generation === commandCaptureGeneration) microphoneStatus(error.name === 'AbortError' ? 'Transcription timed out. Try a shorter command.' : error.message);
+          } finally {
+            clearTimeout(deadline); if (commandTranscribeAbort === abort) commandTranscribeAbort = null;
+            commandCaptureBusy = false; updateRecordButton();
+          }
+        };
+        recorder.start(250);
+        capture.limit = setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, 12000);
+        capture.ticker = setInterval(() => microphoneStatus('Recording ' + Math.floor((Date.now()-capture.started)/1000) + 's / 12s. Say your command, then tap Stop & send.'), 1000);
+        microphoneStatus('Recording. Say your command, then tap Stop & send.');
+      } catch (error) {
+        if (commandCapture?.generation === generation) commandCapture = null;
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        if (generation === commandCaptureGeneration) microphoneStatus(microphoneError(error));
+      } finally {
+        commandCapturePending = false; updateRecordButton();
       }
-      showToast(voiceHandsFreeMode ? 'Hands-Free Voice Listening ON (Wake: "Garmin")' : 'Hands-Free Mode OFF');
     }
 
     function triggerVoiceHint(hintText) {
@@ -10387,8 +10224,7 @@ HTML_INDEX = """<!DOCTYPE html>
           dot.className = 'voice-pulse-dot';
         }
       }
-      if (fb && statusText) fb.innerText = statusText;
-      if (statusText && !assistantBusy) document.getElementById('assistantReply').textContent = statusText;
+      if (statusText) microphoneStatus(statusText);
       if (btn) {
         btn.classList.toggle('voice-active', isListening || voiceHandsFreeMode);
       }
@@ -10465,10 +10301,13 @@ HTML_INDEX = """<!DOCTYPE html>
     }
 
     function openAssistant() {
+      if (!window.isSecureContext) microphoneStatus('Microphone access requires HTTPS or localhost. Open the HTTPS remote address.');
       document.getElementById('assistantSheet').classList.add('active');
       document.getElementById('assistantInput').focus();
     }
     function closeAssistant() {
+      cancelCommandRecording();
+      stopVoiceRecognition();
       document.getElementById('assistantSheet').classList.remove('active');
     }
     document.addEventListener('keydown', event => {

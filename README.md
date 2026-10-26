@@ -38,9 +38,14 @@ Control playback, browse the queue, and manage requests from the same page.
 ![Desktop remote](docs/remote-desktop.jpg)
 
 ### Garmin assistant
-Type a command or enable your microphone. Garmin reports what happened, asks for clarification when a request is ambiguous, and explains connection failures. Discord and browser controls share the same music command handler.
+Type a command, tap Speak a command, or enable hands-free listening. Garmin reports what happened, asks for clarification when a request is ambiguous, and explains connection failures. Discord and browser controls share the same music command handler.
 
 ![Garmin assistant on desktop](docs/garmin-assistant.jpg)
+
+### Help when you need it
+Open the question-mark button or a section's Guide button for short instructions. The help panel stays beside the player and never opens automatically.
+
+![On-demand help panel](docs/help-guide.jpg)
 
 ### Mobile player and assistant
 The player and typed assistant also work on a phone-sized screen.
@@ -165,7 +170,7 @@ The Discord player includes a **❤️** button to favorite the current song. It
 
 ### Talking to Garmin
 
-Open **Garmin** on the web player to type a request or enable the microphone. For microphone commands, say “Garmin” first. In Discord, enable voice commands with `jv vc on` while the bot is connected to your voice channel.
+Open **Garmin** on the web player. Choose **Speak a command**, allow microphone access, say your request, then press **Stop & send**. The recording stops after 12 seconds and its transcript appears before the command result. A wake word is optional in this mode. For **Enable hands-free**, say “Garmin” first; this separate mode uses your browser’s speech service. In Discord, enable voice commands with `jv vc on` while the bot is connected to your voice channel.
 
 | Request | Result |
 | --- | --- |
@@ -187,7 +192,7 @@ Single-song skips reply “Skip.” Only requests to skip several songs require 
 
 YouTube searches run only when explicitly requested or after you agree to the archive-miss prompt. Favorite requests never fall back to YouTube, including when your favorites are empty or your account is unavailable.
 
-Ambiguous requests such as “skip ten” ask you to include **tracks** or **seconds**. Unsupported or combined commands receive guidance instead of triggering a partial substring match. Garmin is a music assistant, not a general chat model. Typed commands do not require a speech provider or a new paid AI service. See [assistant reliability notes](audit/ASSISTANT_FIX.md) for implementation and test limits.
+Ambiguous requests such as “skip ten” ask you to include **tracks** or **seconds**. Unsupported or combined commands receive guidance instead of triggering a partial substring match. Garmin is a music assistant, not a general chat model. Microphones need HTTPS or localhost and permission for this site. Speak a command works without the browser speech service, but the bot must have a working transcription provider. Permission and provider failures appear beside the microphone controls; typed commands remain available. Typed commands do not require a speech provider or a new paid AI service. See [assistant reliability notes](audit/ASSISTANT_FIX.md) for implementation and test limits.
 
 ### Garmin Voice AI Configuration
 ```text
@@ -250,7 +255,7 @@ JuiceVault stores server/channel IDs, player settings and resume state, aggregat
 
 The browser stores pairing/account access tokens, device preferences and playback state locally. Refresh tokens use an HttpOnly cookie. Use account sign-out and Garmin disconnect/unlink controls to end access. A full bot restart clears in-memory account sessions; signing into the remote restores them. Local favorites remain separate from juice.v liked songs.
 
-Discord voice recognition is enabled by default for connected playback when its optional dependencies are available; use `[p]jv vc off` to disable it for a server. Buffered speech may go to Google or Groq when local transcription is unavailable. Recognized speech can appear in bot console logs, and learned queries/wake words can persist. Browser microphone recognition uses the browser's speech service. Spoken replies use Microsoft Edge TTS; music, artwork, account and search requests contact the relevant providers. The local Whisper model may download model files on its first run.
+Discord voice recognition is enabled by default for connected playback when its optional dependencies are available; use `[p]jv vc off` to disable it for a server. Buffered speech may go to Google or Groq when local transcription is unavailable. Recognized speech can appear in bot console logs, and learned queries/wake words can persist. Speak a command sends a short browser recording to the bot. The bot decodes it in memory with FFmpeg and tries local Whisper, an existing configured Groq key, then Google if SpeechRecognition is installed. Audio is not written to a recording file. Hands-free recognition uses the browser's speech service. Spoken replies use Microsoft Edge TTS; music, artwork, account and search requests contact the relevant providers. The local Whisper model may download model files on its first run.
 
 Owner-configured API keys, media cookies, tunnel credentials and pairing secrets persist in cog data. Uninstalling the cog does not automatically erase that data, browser storage or operator-managed logs. Bot operators must handle any remaining data removal themselves. The MIT license covers this repository's software; third-party services and media have their own terms and rights.
 
