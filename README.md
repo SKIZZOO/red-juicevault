@@ -204,6 +204,9 @@ YouTube searches run only when explicitly requested or after you agree to the ar
 
 Ambiguous requests such as “skip ten” ask you to include **tracks** or **seconds**. Unsupported or combined commands receive guidance instead of triggering a partial substring match. Garmin is a music assistant, not a general chat model. Microphones need HTTPS or localhost and permission for this site. Speak a command works without the browser speech service, but the bot must have a working transcription provider. Permission and provider failures appear beside the microphone controls; typed commands remain available. Typed commands do not require a speech provider or a new paid AI service. See [assistant reliability notes](audit/ASSISTANT_FIX.md) for implementation and test limits.
 
+### First voice-channel meeting
+When someone first shares a voice channel with the bot, Garmin sends a private welcome with voice-command examples, the Remote/account options, and a link to this GitHub guide. This also applies when the bot joins people already waiting in a channel. The welcome is attempted only once per Discord user across this bot's servers, including after cog reloads and full restarts. Mute/deafen changes, bots and unrelated voice channels do not trigger it. If DMs are closed or delivery times out, there is no repeated attempt or public fallback. The bot stores the user's Discord ID and the welcome-attempt timestamp in Red Config to prevent repeats.
+
 ### Garmin Voice AI Configuration
 ```text
 [p]jv vc <on|off>                 Toggle live in-Discord voice recognition

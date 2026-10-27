@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import os
 import random
 import re
@@ -11,6 +12,8 @@ from .network_safety import public_session, validate_media_url, MAX_MEDIA_BYTES,
 import time
 import warnings
 from urllib.parse import quote
+
+log = logging.getLogger("red.juicevault")
 
 # Suppress Python 3.11/3.12/3.13 deprecation warnings from legacy audio libraries like speech_recognition/aifc
 warnings.filterwarnings("ignore", category=DeprecationWarning, module=r".*speech_recognition.*")
@@ -82,6 +85,8 @@ class JuiceVault(commands.Cog):
         self.config.register_global(
             groq_api_key=None,
         )
+        self.config.register_user(voice_welcome_attempted_at=None)
+        self._voice_welcome_tasks = {}
         self.session = None
         self.tasks = {}
         self.restore_task = None
@@ -168,6 +173,12 @@ class JuiceVault(commands.Cog):
         self._skizzoo_cache_task = asyncio.create_task(self._ensure_skizzoo_audio())
 
     async def cog_unload(self):
+        welcomes = list(self._voice_welcome_tasks.values())
+        for task in welcomes:
+            task.cancel()
+        if welcomes:
+            await asyncio.gather(*welcomes, return_exceptions=True)
+        self._voice_welcome_tasks.clear()
         if self._skizzoo_cache_task and not self._skizzoo_cache_task.done():
             self._skizzoo_cache_task.cancel()
         if self._vip_cache_task and not self._vip_cache_task.done():
@@ -1658,9 +1669,69 @@ class JuiceVault(commands.Cog):
             voice.play(vip_source)
             print(f"[JuiceVault Entrance] 👑 Playing VIP entrance theme (1s-6s at 30% volume) directly in '{guild.name}' for {member.display_name}")
 
+    def _schedule_voice_welcome(self, member):
+        """Keep welcome I/O away from playback and entrance handling."""
+        if member.bot or member.id in self._voice_welcome_tasks:
+            return
+        task = asyncio.create_task(self._send_voice_welcome(member))
+        self._voice_welcome_tasks[member.id] = task
+        task.add_done_callback(lambda done: self._voice_welcome_tasks.pop(member.id, None))
+
+    async def _send_voice_welcome(self, member):
+        """At most one automatic DM attempt per user, across servers and restarts."""
+        try:
+            if member.bot or await self.bot.cog_disabled_in_guild(self, member.guild):
+                return
+            enabled = await self.config.guild(member.guild).voice_commands_enabled()
+            # Persist the claim before network I/O. The Config context lock also
+            # prevents duplicate claims from simultaneous voice events.
+            async with self.config.user(member).all() as data:
+                if data.get("voice_welcome_attempted_at") is not None:
+                    return
+                data["voice_welcome_attempted_at"] = time.time()
+            embed = discord.Embed(
+                title="Meet Garmin — your JuiceVault music assistant",
+                description=(
+                    "We just met in a voice channel! When voice listening is enabled, "
+                    "say **Garmin**, followed by a command.\n\n"
+                    "**Try saying**\n"
+                    "• Garmin, pause music\n"
+                    "• Garmin, resume\n"
+                    "• Garmin, skip this song\n"
+                    "• Garmin, rewind twenty seconds\n"
+                    "• Garmin, volume fifty percent\n"
+                    "• Garmin, play Lucid Dreams\n"
+                    "• Garmin, favorite this song\n"
+                    "• Garmin, play one of my favorite songs\n\n"
+                    "Skipping several songs needs confirmation. YouTube searches only "
+                    "happen when you request or confirm them.\n\n"
+                    "**Website & favorites**\nUse **Remote** on the Discord player for "
+                    "your private server controller. You can type commands there, use "
+                    "**Speak a command**, and connect juice.v to sync your liked songs.\n\n"
+                    "[Full guide, setup & privacy information on GitHub]"
+                    "(https://github.com/SKIZZOO/red-juicevault#readme)"
+                ),
+                color=0xA855F7,
+            )
+            if not enabled:
+                embed.add_field(name="Voice commands are off in this server",
+                                value="Ask your server's bot administrator to enable voice commands. "
+                                      "You can still use the Discord player and website controls.", inline=False)
+            embed.set_thumbnail(url="https://raw.githubusercontent.com/SKIZZOO/red-juicevault/main/juicevault/assets/icon-192.png")
+            embed.set_footer(text="One-time welcome from this bot. You won't receive it again in another server.")
+            await asyncio.wait_for(member.send(embed=embed), timeout=15)
+        except (discord.HTTPException, asyncio.TimeoutError):
+            # Closed DMs or an unavailable Discord API must not cause join spam.
+            pass
+        except Exception:
+            log.exception("Unable to prepare the one-time voice welcome")
+
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
         if self.bot.user and member.id == self.bot.user.id:
+            if after.channel is not None and before.channel != after.channel:
+                for listener in after.channel.members:
+                    self._schedule_voice_welcome(listener)
             if before.channel is not None and after.channel is None:
                 gid = member.guild.id
                 cur = self.current.get(gid)
@@ -1680,6 +1751,8 @@ class JuiceVault(commands.Cog):
 
         if not voice or not voice.is_connected() or voice.channel != after.channel:
             return
+
+        self._schedule_voice_welcome(member)
 
         # Check if user is Skizzoo
         if self._is_skizzoo(member):
