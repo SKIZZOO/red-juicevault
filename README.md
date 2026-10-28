@@ -280,6 +280,10 @@ This repository follows [Red's cog publishing format](https://docs.discord.red/e
 
 ## Installation & Setup
 
+The Web Remote also has a public **Add JuiceVault to your Discord server** setup section above the player. It includes copyable installation commands, prefix instructions and links to this guide; no controller login is needed to read it.
+
+![Website bot installation guide](docs/add-bot-setup.jpg)
+
 ### 1. Prerequisites
 - Python 3.9 or higher
 - [Red-DiscordBot V3](https://github.com/Cog-Creators/Red-DiscordBot) instance

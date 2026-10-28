@@ -3182,6 +3182,28 @@ HTML_INDEX = """<!DOCTYPE html>
   </style>
 
   <style id="interface-refinement">
+    .bot-install {margin:0 0 20px;border:1px solid var(--border-accent);border-radius:16px;background:var(--surface);scroll-margin-top:100px;}
+    .bot-install summary {display:flex;align-items:center;gap:12px;padding:16px 18px;cursor:pointer;list-style:none;}
+    .bot-install summary::-webkit-details-marker {display:none;}
+    .bot-install summary img {flex-shrink:0;}
+    .bot-install summary>span:first-of-type {flex:1;min-width:0;}
+    .bot-install summary strong,.bot-install summary small {display:block;}
+    .bot-install summary strong {font-size:.9rem;line-height:1.5;}
+    .bot-install summary small {font-size:.75rem;line-height:1.6;color:var(--text-sub);margin-top:3px;}
+    .bot-install .install-expand {color:var(--accent);font-size:.8rem;font-weight:600;white-space:nowrap;}
+    .bot-install-body {padding:0 18px 20px;font-size:.85rem;line-height:1.8;}
+    .bot-install-body p {color:var(--text-sub);margin-bottom:12px;}
+    .bot-install-body ol {padding-left:22px;}
+    .bot-install-body li {padding:6px 0;}
+    .bot-install a:not(.btn-primary) {color:#c7a3ff;text-decoration:underline;text-underline-offset:3px;}
+    .bot-install pre {max-width:100%;overflow:auto;padding:14px;border:1px solid var(--border);border-radius:10px;background:#0b0a10;margin:10px 0;}
+    .bot-install code,.bot-install pre {user-select:text;}
+    .bot-install pre code {font:12px/1.8 'JetBrains Mono',monospace;white-space:pre;}
+    .install-actions {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:14px;}
+    .install-actions a {text-decoration:none;}
+    #botInstallCopyStatus {font-size:.75rem;color:var(--text-sub);}
+    .bot-install summary:focus-visible {outline:2px solid #c4a3ff;outline-offset:3px;border-radius:16px;}
+    @media(max-width:480px){.bot-install summary{padding:14px 12px;gap:9px;}.bot-install .install-expand{font-size:.72rem;}.bot-install-body{padding:0 12px 16px;}}
     :root {--border:rgba(255,255,255,.09);--text-sub:#aba6b6;--text-muted:#9d96ac;}
     [hidden] {display:none !important;}
     body {background:#0d0b12;}
@@ -3313,6 +3335,25 @@ HTML_INDEX = """<!DOCTYPE html>
   </div>
 
   <div class="app-container">
+    <details class="bot-install" id="add-bot">
+      <summary><img src="/icon-192.png" width="36" height="36" alt=""><span><strong>Add JuiceVault to your Discord server</strong><small>Music, Garmin voice commands &amp; your own web remote.</small></span><span class="install-expand">Setup ▾</span></summary>
+      <div class="bot-install-body">
+        <p>JuiceVault runs on your own <a href="https://github.com/Cog-Creators/Red-DiscordBot#readme" target="_blank" rel="noopener noreferrer">Red-DiscordBot</a>. The bot owner installs it, then invites their bot to the server.</p>
+        <ol>
+          <li><strong>Have a Red bot ready.</strong> New to Red? Follow its linked setup guide to create and invite your bot.</li>
+          <li><strong>Install JuiceVault.</strong> Run these commands in Discord as your bot's owner. Replace <code>[p]</code> with your bot's command prefix.
+            <pre><code id="botInstallCommands">[p]load downloader
+[p]repo add juicevault https://github.com/SKIZZOO/red-juicevault
+[p]cog install juicevault juicevault
+[p]load juicevault</code></pre>
+            <button type="button" class="btn-kinetic btn-flat" onclick="copyBotInstallCommands()">Copy install commands</button>
+            <span id="botInstallCopyStatus" role="status" aria-live="polite"></span>
+          </li>
+          <li><strong>Start listening.</strong> Join a voice channel and run <code>[p]jv start</code>. Use <code>[p]jv remote</code> for your private controller link. For Garmin voice setup, follow the GitHub guide.</li>
+        </ol>
+        <div class="install-actions"><a class="btn-kinetic btn-primary" href="https://github.com/SKIZZOO/red-juicevault#installation--setup" target="_blank" rel="noopener noreferrer">Full setup on GitHub ↗</a><a href="https://github.com/SKIZZOO/red-juicevault" target="_blank" rel="noopener noreferrer">Source, features &amp; voice commands ↗</a></div>
+      </div>
+    </details>
     <!-- Auth Token Box (if token missing or unauthorized) -->
     <div class="auth-box" id="authBox">
       <div style="font-weight: 700; font-size: 0.9rem; color: #fff; display:flex; align-items:center; gap:8px;">
@@ -4203,6 +4244,7 @@ HTML_INDEX = """<!DOCTYPE html>
 
     <!-- Footer Credits -->
     <footer class="app-footer">
+      <div style="margin-bottom:12px;"><a href="#add-bot" onclick="document.getElementById('add-bot').open=true;" class="credit-author">Add JuiceVault to your server</a> · <a href="https://github.com/SKIZZOO/red-juicevault" target="_blank" rel="noopener noreferrer" class="credit-author">GitHub</a></div>
       <div class="footer-credit">
         <span>Bot crafted by <a href="https://sosocial.lol/ski" target="_blank" rel="noopener" class="credit-author">SKIZZOO</a></span>
         <span class="footer-sep">•</span>
@@ -7360,6 +7402,19 @@ HTML_INDEX = """<!DOCTYPE html>
     function openGeniusDirectLink() {
       if (cachedLyricsUrl) {
         window.open(cachedLyricsUrl, '_blank');
+      }
+    }
+
+    async function copyBotInstallCommands() {
+      const code = document.getElementById('botInstallCommands');
+      const status = document.getElementById('botInstallCopyStatus');
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        status.textContent = "Copied. Replace [p] with your bot's prefix before running.";
+      } catch (_) {
+        const range = document.createRange(); range.selectNodeContents(code);
+        const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+        status.textContent = 'Commands selected. Copy the selection and replace [p] with your prefix.';
       }
     }
 
