@@ -66,13 +66,15 @@ The player and typed assistant also work on a phone-sized screen.
 </p>
 
 ### Settings and audio effects
-Streaming stability, appearance, account linking, and storage have separate settings sections. Choose audio effects from the player.
+Streaming stability, appearance, account linking, and storage have separate settings sections. Open EQ Presets on the player for a 10-band equalizer (31 Hz–16 kHz, ±12 dB), eight presets, and a saved custom preset. This equalizer changes Listen Together audio only on your device; shared Discord effects are in a separate expandable section. Gain changes fade smoothly and automatic headroom follows the combined filter response. Your curve, bypass state and custom preset stay saved in this browser. Reset preferences also clears them.
 
 ![Remote settings](docs/remote-settings.jpg)
-![Audio equalizer](docs/audio-equalizer.jpg)
+![10-band equalizer](docs/ten-band-eq.jpg)
+
+<img src="docs/ten-band-eq-mobile.jpg" alt="10-band equalizer on mobile" width="340">
 
 ### Connect your juice.v account
-Use the official Google or Discord sign-in handoff, or your juice.v credentials. Link your Discord identity to let Garmin read and update your account's liked songs.
+Use the official Google or Discord sign-in handoff, or your juice.v credentials. Account sign-in works from the public homepage without a controller link. Your account credentials authorize only your personal library; Discord playback still requires a private Remote link from the bot. Link your Discord identity to let Garmin read and update your account's liked songs.
 
 ![Account connection](docs/account-sync.jpg)
 

@@ -3182,6 +3182,12 @@ HTML_INDEX = """<!DOCTYPE html>
   </style>
 
   <style id="interface-refinement">
+    .graphic-eq-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;}.graphic-eq h3{font-size:1rem;}.graphic-eq p,.eq-headroom-note,.shared-audio-effects p{font-size:.75rem;color:var(--text-sub);line-height:1.6;margin:6px 0 14px;}
+    .eq-preset-label{display:flex;align-items:center;gap:12px;font-size:.8rem;margin:16px 0;}.eq-preset-label select{flex:1;padding:10px;background:var(--surface-elevated);color:var(--text);border:1px solid var(--border);border-radius:10px;}
+    .graphic-eq-bands{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;background:rgba(0,0,0,.2);border:1px solid var(--border);border-radius:14px;padding:16px 8px;}
+    .graphic-eq-band{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0;font-size:.7rem;}.graphic-eq-band output{font-size:.65rem;white-space:nowrap;color:var(--text-sub);}.graphic-eq-band input[type=range]{writing-mode:vertical-lr;direction:rtl;width:28px;height:140px;accent-color:var(--accent);cursor:pointer;}.graphic-eq-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:16px 0;}.graphic-eq-actions button{padding:9px 12px;}#graphicEqStatus{font-size:.75rem;color:var(--text-sub);}.shared-audio-effects{border-top:1px solid var(--border);padding-top:16px;}.shared-audio-effects summary{cursor:pointer;font-size:.85rem;}
+    @media(max-width:480px){.graphic-eq-bands{grid-template-columns:repeat(5,minmax(0,1fr));row-gap:18px;}.graphic-eq-band input[type=range]{height:105px;}}
+
     .bot-install {margin:0 0 20px;border:1px solid var(--border-accent);border-radius:16px;background:var(--surface);scroll-margin-top:100px;}
     .bot-install summary {display:flex;align-items:center;gap:12px;padding:16px 18px;cursor:pointer;list-style:none;}
     .bot-install summary::-webkit-details-marker {display:none;}
@@ -3358,10 +3364,10 @@ HTML_INDEX = """<!DOCTYPE html>
     <div class="auth-box" id="authBox">
       <div style="font-weight: 700; font-size: 0.9rem; color: #fff; display:flex; align-items:center; gap:8px;">
         <svg class="icon-svg" style="color:var(--accent);" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        Authentication Required
+        Connect your Discord controller
       </div>
       <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.4;">
-        Enter your secret auth passcode from Discord (run <code>4jv remote</code> in Discord):
+        You can sign in to juice.v to sync your library. To control server playback, open a fresh <strong>Remote</strong> link from the Discord player, or enter its controller token below:
       </div>
       <div style="display: flex; gap: 8px;">
         <input type="text" id="manualTokenInput" class="search-field" placeholder="Enter token…" style="background: rgba(0,0,0,0.5); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; color: #fff; font-family:'JetBrains Mono',monospace;">
@@ -4293,18 +4299,26 @@ HTML_INDEX = """<!DOCTYPE html>
   </aside>
 
   <!-- EQ Preset Bottom Sheet -->
-  <div class="sheet-backdrop" id="eqSheet" onclick="if(event.target===this) closeEqModal()">
-    <div class="sheet-panel">
+  <div class="sheet-backdrop" id="eqSheet" role="dialog" aria-modal="true" aria-label="Equalizer and audio effects" onkeydown="if(event.key==='Escape'){event.stopPropagation();closeEqModal();}" onclick="if(event.target===this) closeEqModal()">
+    <div class="sheet-panel" style="max-width:760px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
         <span class="section-title">
           <svg class="icon-svg" style="color:var(--accent);" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg>
-          Audio EQ Profiles
+          Equalizer & audio effects
         </span>
         <button class="btn-kinetic btn-circle btn-action-sm" onclick="closeEqModal()">
           <svg class="icon-svg" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <div style="display:flex; flex-direction:column; gap:8px;" id="eqOptions"></div>
+      <section class="graphic-eq" aria-label="10-band equalizer">
+        <div class="graphic-eq-heading"><div><h3>10-band equalizer</h3><p>Listen Together audio on this device. Saved in this browser.</p></div><label class="switch-toggle"><input type="checkbox" id="graphicEqEnabled" aria-label="Enable 10-band equalizer" onchange="setGraphicEqEnabled(this.checked)"><span class="switch-slider"></span></label></div>
+        <label class="eq-preset-label">Preset <select id="graphicEqPreset" onchange="selectGraphicEqPreset(this.value)"></select></label>
+        <div id="graphicEqBands" class="graphic-eq-bands"></div>
+        <div class="graphic-eq-actions"><button class="btn-kinetic btn-flat" onclick="resetGraphicEq()">Reset to flat</button><button class="btn-kinetic btn-flat" id="saveCustomEqBtn" onclick="saveCustomGraphicEq()">Save custom preset</button><span id="graphicEqStatus" role="status" aria-live="polite"></span></div>
+        <p class="eq-headroom-note" id="graphicEqHeadroom">Automatic headroom prevents boosted bands from clipping.</p>
+      </section>
+      <details class="shared-audio-effects"><summary>Discord effects · shared with everyone</summary><p>These change the bot's audio effect for the whole server.</p>
+      <div style="display:flex; flex-direction:column; gap:8px;" id="eqOptions"></div></details>
     </div>
   </div>
 
@@ -5428,11 +5442,95 @@ HTML_INDEX = """<!DOCTYPE html>
     let dryGainNode = null;
     let effectGainNode = null;
     let eqHeadroomNode = null;
+    let graphicEqNodes = [], graphicEqInput = null, graphicEqBypass = null, graphicEqOutput = null, graphicEqMeters = [];
     let analyserNode = null;
     let visDataArray = null;
     let pannerAnimFrame = null;
     let pannerAngle = 0;
     let lastRateSteerTime = 0;
+
+    let eqPreviousFocus = null;
+    const GRAPHIC_EQ_FREQUENCIES = [31.25,62.5,125,250,500,1000,2000,4000,8000,16000];
+    const GRAPHIC_EQ_LABELS = ['31','63','125','250','500','1k','2k','4k','8k','16k'];
+    const GRAPHIC_EQ_PRESETS = {
+      flat: {name:'Flat',gains:[0,0,0,0,0,0,0,0,0,0]},
+      warm: {name:'Warm',gains:[3,3,2,1,0,0,-1,-1,-2,-2]},
+      bass: {name:'Bass boost',gains:[5,4,3,1,0,0,0,0,0,0]},
+      vocal: {name:'Vocal clarity',gains:[-2,-2,-1,0,1,3,4,3,1,0]},
+      bright: {name:'Bright',gains:[-1,-1,0,0,0,1,2,3,4,3]},
+      rock: {name:'Rock',gains:[4,3,1,-1,-2,1,3,4,3,2]},
+      electronic: {name:'Electronic',gains:[5,4,1,0,-1,1,2,1,3,4]},
+      soft: {name:'Soft listening',gains:[0,1,1,1,0,-1,-2,-3,-3,-4]}
+    };
+    const cleanEqGains = gains => Array.from({length:10},(_,i)=>Math.max(-12,Math.min(12,Number.isFinite(Number(gains?.[i])) ? Number(gains[i]) : 0)));
+    let graphicEq = {enabled:false,preset:'flat',gains:Array(10).fill(0),saved:null};
+    try {
+      const saved = JSON.parse(localStorage.getItem('jv_graphic_eq') || 'null');
+      if(saved && typeof saved==='object') graphicEq = {enabled:saved.enabled===true,
+        preset:GRAPHIC_EQ_PRESETS[saved.preset] || saved.preset==='saved' && Array.isArray(saved.saved) ? saved.preset : 'custom',gains:cleanEqGains(saved.gains),
+        saved:Array.isArray(saved.saved) ? cleanEqGains(saved.saved) : null};
+    } catch (_) {}
+    function persistGraphicEq() {
+      localStorage.setItem('jv_graphic_eq',JSON.stringify(graphicEq));
+    }
+    function graphicEqHeadroomDb() {
+      if(!graphicEq.enabled || !graphicEq.gains.some(value=>value!==0))return 0;
+      if(!graphicEqMeters.length || !graphicEqMeters[0].getFrequencyResponse)return graphicEq.gains.reduce((sum,gain)=>sum+Math.max(0,gain),0);
+      const size=512, frequencies=new Float32Array(size), magnitude=new Float32Array(size), phase=new Float32Array(size), combined=new Float32Array(size).fill(1);
+      const top=Math.min(20000,audioCtx.sampleRate*.49);
+      for(let i=0;i<size;i++)frequencies[i]=20*Math.pow(top/20,i/(size-1));
+      graphicEqMeters.forEach((filter,index)=>{filter.gain.value=graphicEq.gains[index];filter.getFrequencyResponse(frequencies,magnitude,phase);for(let i=0;i<size;i++)combined[i]*=magnitude[i];});
+      return Math.max(0,20*Math.log10(Math.max(...combined)))+0.5;
+    }
+    function applyGraphicEq() {
+      if(!audioCtx)return;
+      const active = graphicEq.enabled && graphicEq.gains.some(value=>value!==0);
+      smoothAudioParam(graphicEqInput?.gain,Math.pow(10,-graphicEqHeadroomDb()/20));
+      graphicEqNodes.forEach((node,i)=>smoothAudioParam(node.gain,graphicEq.enabled ? graphicEq.gains[i] : 0));
+      smoothAudioParam(graphicEqBypass?.gain,active ? 0 : 1);
+      smoothAudioParam(graphicEqOutput?.gain,active ? 1 : 0);
+    }
+    function renderGraphicEq() {
+      document.getElementById('graphicEqEnabled').checked=graphicEq.enabled;
+      const select=document.getElementById('graphicEqPreset');
+      select.replaceChildren(...Object.entries(GRAPHIC_EQ_PRESETS).map(([id,preset])=>{const option=document.createElement('option');option.value=id;option.textContent=preset.name;return option;}));
+      for(const [id,name] of [['custom','Custom'],...(graphicEq.saved ? [['saved','My saved preset']] : [])]){const option=document.createElement('option');option.value=id;option.textContent=name;select.append(option);}
+      select.value=graphicEq.preset;
+      const bands=document.getElementById('graphicEqBands');
+      if(!bands.children.length){
+        GRAPHIC_EQ_LABELS.forEach((frequency,index)=>{
+          const label=document.createElement('label');label.className='graphic-eq-band';
+          const output=document.createElement('output');output.id='eqGain'+index;
+          const slider=document.createElement('input');slider.type='range';slider.min='-12';slider.max='12';slider.step='0.5';slider.id='eqBand'+index;
+          slider.setAttribute('aria-label',frequency+(frequency.includes('k')?'Hz':' Hz')+' gain');
+          slider.addEventListener('input',()=>{
+            graphicEq.gains[index]=Number(slider.value);graphicEq.preset='custom';graphicEq.enabled=true;
+            applyGraphicEq();updateGraphicEqControls();
+          });
+          slider.addEventListener('change',persistGraphicEq);
+          const caption=document.createElement('span');caption.textContent=frequency;
+          label.append(output,slider,caption);bands.append(label);
+        });
+      }
+      updateGraphicEqControls();
+    }
+    function updateGraphicEqControls() {
+      document.getElementById('graphicEqEnabled').checked=graphicEq.enabled;
+      document.getElementById('graphicEqPreset').value=graphicEq.preset;
+      graphicEq.gains.forEach((gain,i)=>{const slider=document.getElementById('eqBand'+i);if(slider)slider.value=gain;
+        const out=document.getElementById('eqGain'+i);if(out)out.textContent=(gain>0?'+':'')+gain+' dB';});
+      document.getElementById('graphicEqStatus').textContent=graphicEq.enabled ? 'EQ on · this device' : 'EQ bypassed';
+      const attenuation=graphicEqHeadroomDb();
+      document.getElementById('graphicEqHeadroom').textContent=attenuation ? 'Automatic headroom: −'+attenuation.toFixed(1)+' dB before EQ. Adjust listening volume if needed.' : 'Flat or bypassed: original audio path. Changes apply when listening on this device.';
+    }
+    function setGraphicEqEnabled(enabled) {graphicEq.enabled=!!enabled;persistGraphicEq();applyGraphicEq();updateGraphicEqControls();}
+    function selectGraphicEqPreset(id) {
+      if(id==='custom')return;
+      const gains=id==='saved' ? graphicEq.saved : GRAPHIC_EQ_PRESETS[id]?.gains;if(!gains)return;
+      graphicEq.gains=[...gains];graphicEq.preset=id;graphicEq.enabled=true;persistGraphicEq();applyGraphicEq();updateGraphicEqControls();
+    }
+    function resetGraphicEq(){selectGraphicEqPreset('flat');}
+    function saveCustomGraphicEq(){graphicEq.saved=[...graphicEq.gains];graphicEq.preset='saved';persistGraphicEq();renderGraphicEq();document.getElementById('graphicEqStatus').textContent='Custom preset saved on this device';}
 
     function initWebAudio() {
       if (audioCtx) {
@@ -5510,7 +5608,18 @@ HTML_INDEX = """<!DOCTYPE html>
 
         // Flat takes a direct path; EQ, feedback and limiting are isolated on the wet path.
         audioSourceNode.connect(dryGainNode);
-        dryGainNode.connect(masterGainNode);
+        graphicEqInput=audioCtx.createGain();
+        graphicEqInput.gain.value=1;
+        graphicEqBypass=audioCtx.createGain();graphicEqBypass.gain.value=1;
+        graphicEqOutput=audioCtx.createGain();graphicEqOutput.gain.value=0;
+        const makeBand=frequency=>{const filter=audioCtx.createBiquadFilter();filter.type='peaking';filter.frequency.value=frequency;filter.Q.value=1.414;filter.gain.value=0;return filter;};
+        graphicEqNodes=GRAPHIC_EQ_FREQUENCIES.map(makeBand);
+        graphicEqMeters=GRAPHIC_EQ_FREQUENCIES.map(makeBand);
+        let graphicTail=graphicEqInput;
+        for(const filter of graphicEqNodes){graphicTail.connect(filter);graphicTail=filter;}
+        graphicTail.connect(graphicEqOutput);graphicEqOutput.connect(masterGainNode);
+        graphicEqBypass.connect(masterGainNode);
+        dryGainNode.connect(graphicEqBypass);dryGainNode.connect(graphicEqInput);
         let lastNode = audioSourceNode;
         lastNode.connect(bassFilterNode);
         lastNode = bassFilterNode;
@@ -5527,7 +5636,7 @@ HTML_INDEX = """<!DOCTYPE html>
         eqHeadroomNode.connect(delayNode);
         delayGainNode.connect(limiterNode);
         limiterNode.connect(effectGainNode);
-        effectGainNode.connect(masterGainNode);
+        effectGainNode.connect(graphicEqBypass);effectGainNode.connect(graphicEqInput);
 
         analyserNode = audioCtx.createAnalyser();
         analyserNode.fftSize = 128;
@@ -5537,6 +5646,7 @@ HTML_INDEX = """<!DOCTYPE html>
         // Analyse the final signal without processing the original Flat audio.
         masterGainNode.connect(analyserNode);
         analyserNode.connect(audioCtx.destination);
+        applyGraphicEq();
       } catch (err) {
         console.warn('Web Audio API initialization failed:', err);
       }
@@ -7287,11 +7397,16 @@ HTML_INDEX = """<!DOCTYPE html>
           ${activeEffect === eq.id ? '<svg class="icon-svg" style="color:var(--accent);" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
         </div>
       `).join('');
-      document.getElementById('eqSheet').classList.add('active');
+      renderGraphicEq();
+      const sheet=document.getElementById('eqSheet');
+      if(!sheet.classList.contains('active'))eqPreviousFocus=document.activeElement;
+      sheet.classList.add('active');
+      sheet.querySelector('button').focus({preventScroll:true});
     }
 
     function closeEqModal() {
-      document.getElementById('eqSheet').classList.remove('active');
+      const sheet=document.getElementById('eqSheet');
+      if(sheet.classList.contains('active')){sheet.classList.remove('active');eqPreviousFocus?.focus({preventScroll:true});}
     }
 
     async function setEq(effect) {
@@ -7482,7 +7597,7 @@ HTML_INDEX = """<!DOCTYPE html>
       });
       const data = await response.json();
       if (!response.ok || data.error) {
-        const error = new Error(data.error || 'juice.v sign-in failed');
+        const error = new Error(data.error === 'Unauthorized' ? (data.code === 'account_error' ? 'juice.v rejected this sign-in. Check your credentials or use Google or Discord.' : 'Account sign-in is unavailable on this older bot version. Ask the bot owner to update JuiceVault and reopen this page.') : data.error || 'juice.v sign-in failed');
         error.status = response.status;
         throw error;
       }
@@ -7503,6 +7618,7 @@ HTML_INDEX = """<!DOCTYPE html>
         ...options, cache: 'no-store', headers: apiHeaders(options.headers || {})
       });
       let response = await send();
+      if(response.status===401 && !path.startsWith('/api/user/'))throw new Error('Open a fresh Remote link from your Discord player to control this server. Your juice.v account stays signed in.');
       if (response.status === 401 && localStorage.getItem('jv_account_token')) {
         if (!accountRefreshPromise) {
           accountRefreshPromise = accountPost({ refresh: true }).then(data => {
@@ -8395,6 +8511,9 @@ HTML_INDEX = """<!DOCTYPE html>
     function resetAllSettings() {
       try {
         localStorage.removeItem('jv_settings');
+        localStorage.removeItem('jv_graphic_eq');
+        graphicEq={enabled:false,preset:'flat',gains:Array(10).fill(0),saved:null};
+        applyGraphicEq();renderGraphicEq();
         localStorage.removeItem('jv_vis_preset');
         localStorage.removeItem('jv_vis_enabled');
         localStorage.removeItem('jv_vis_opacity');

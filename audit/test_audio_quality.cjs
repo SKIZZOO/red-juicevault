@@ -18,16 +18,16 @@ const slider={value:'0.5',style:{setProperty(){}}};
 const ctx=vm.createContext({window:{AudioContext:Context},document:{getElementById:id=>id==='liveAudio'?audio:id==='liveVolumeSlider'?slider:{}},
  Uint8Array,console,audioCtx:null,audioSourceNode:null,bassFilterNode:null,subFilterNode:null,stereoPannerNode:null,
  delayNode:null,delayFeedbackNode:null,delayGainNode:null,delayDampFilter:null,masterGainNode:null,limiterNode:null,
- dryGainNode:null,effectGainNode:null,eqHeadroomNode:null,analyserNode:null,visDataArray:null,pannerAnimFrame:null,
- liveStreamActive:true,currentState:{effect:'none'},localStorage:{setItem(){}},
+ graphicEqNodes:[],graphicEqInput:null,graphicEqBypass:null,graphicEqOutput:null,graphicEqMeters:[],dryGainNode:null,effectGainNode:null,eqHeadroomNode:null,analyserNode:null,visDataArray:null,pannerAnimFrame:null,
+ liveStreamActive:true,currentState:{effect:'none'},localStorage:{setItem(){},getItem(){return null}},
  requestAnimationFrame:()=>++raf,cancelAnimationFrame:()=>cancelled++,performance:{now:()=>10000}});
-const start=source.indexOf('    function initWebAudio('),end=source.indexOf('    function armBackgroundMediaSession()',start);
+const start=source.indexOf('    const GRAPHIC_EQ_FREQUENCIES'),end=source.indexOf('    function armBackgroundMediaSession()',start);
 vm.runInContext(source.slice(start,end),ctx);
 vm.runInContext("applyLiveEQ('none')",ctx);
 assert.equal(audio.preservesPitch,false);
 assert.equal(audio.volume,1);
 assert.ok(ctx.audioSourceNode.edges.includes(ctx.dryGainNode));
-assert.ok(ctx.dryGainNode.edges.includes(ctx.masterGainNode));
+assert.ok(ctx.dryGainNode.edges.includes(ctx.graphicEqBypass)&&ctx.graphicEqBypass.edges.includes(ctx.masterGainNode));
 assert.ok(!ctx.masterGainNode.edges.includes(ctx.limiterNode),'Flat bypasses the effects limiter');
 assert.equal(ctx.dryGainNode.gain.value,1);assert.equal(ctx.effectGainNode.gain.value,0);
 let count=writes.length;

@@ -20,7 +20,7 @@ import socket
 import ssl
 import stat
 import time
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
 import aiohttp
 from aiohttp import web
@@ -130,6 +130,7 @@ class JuiceVaultWebRemote:
         self._vc_session_start = self.bot._jv_data.setdefault("vc_session_start", {})
         self._today_ips = self.bot._jv_data.setdefault("today_ips", set())
         self._recent_view_ips = {}
+        self._account_auth_attempts = {}
         self.member_controllers = MemberControllers(self.bot)
         self.account_bridge = AccountBridge(self.config, self.bot._jv_data.setdefault("account_bridge_runtime", {}))
         self._current_day = None
@@ -938,11 +939,26 @@ class JuiceVaultWebRemote:
 
     @web.middleware
     async def _cors_middleware(self, request, handler):
+        # Account sign-in is public; cookie-bearing account requests stay same-origin.
+        account_path = request.path.startswith("/api/user/")
+        origin = request.headers.get("Origin")
+        if account_path and request.headers.get("Sec-Fetch-Site") == "cross-site":
+            return web.json_response({"error": "Open account sign-in on this website."}, status=403)
+        if account_path and origin:
+            try:
+                parsed = urlsplit(origin)
+                scheme = request.headers.get("X-Forwarded-Proto", getattr(request, "scheme", "https")).split(",")[0].strip()
+                same_origin = parsed.scheme in ("http", "https") and parsed.scheme == scheme and parsed.netloc.lower() == request.host.lower()
+            except ValueError:
+                same_origin = False
+            if not same_origin:
+                return web.json_response({"error": "Open account sign-in on this website."}, status=403)
         if request.method == "OPTIONS":
             response = web.Response(status=204)
         else:
             response = await handler(request)
-        response.headers["Access-Control-Allow-Origin"] = "*"
+        if not account_path:
+            response.headers["Access-Control-Allow-Origin"] = "*"
         response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS, PUT, DELETE"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-JuiceVault-Token, X-JuiceVault-Account-Token, X-JuiceVault-Assistant-Session, X-Guild-ID, Range, Cache-Control, Pragma, Accept"
         response.headers["Access-Control-Expose-Headers"] = "Content-Range, Content-Length, Accept-Ranges, Content-Type, X-Guild-ID"
@@ -991,6 +1007,18 @@ class JuiceVaultWebRemote:
 
     async def _authenticate(self, request):
         """Check if the request has a valid token."""
+        # These handlers only access the caller's account through juice.v, which
+        # verifies the account bearer token. This never grants playback access.
+        if getattr(request, "path", "") in {
+            "/api/user/likes", "/api/user/playlists", "/api/user/playlist",
+            "/api/user/favorite", "/api/user/favorites", "/api/user/garmin-link",
+        } and request.headers.get("X-JuiceVault-Account-Token"):
+            try:
+                account_headers(request.headers["X-JuiceVault-Account-Token"])
+            except AccountError:
+                return False
+            request._jv_member_controller = None
+            return True
         require_auth = await self.config.require_auth()
         if not require_auth:
             return False
@@ -2766,7 +2794,7 @@ class JuiceVaultWebRemote:
     @staticmethod
     def _account_error(error):
         status = error.status if error.status in (400, 401, 403, 404, 410, 429, 503) else 502
-        return web.json_response({"ok": False, "error": str(error)}, status=status)
+        return web.json_response({"ok": False, "code": "account_error", "error": str(error)}, status=status)
 
     @staticmethod
     def _account_response(request, session):
@@ -2944,14 +2972,30 @@ class JuiceVaultWebRemote:
             return web.json_response({"error": "Invalid link request"}, status=400)
 
     async def _api_user_auth(self, request):
-        if not await self._authenticate(request):
-            return web.json_response({"error": "Unauthorized"}, status=401)
         try:
             data = await request.json()
             if not isinstance(data, dict):
                 raise ValueError()
         except (ValueError, TypeError):
             return web.json_response({"error": "Invalid JSON"}, status=400)
+        # Bound public sign-in attempts without using attacker-supplied forwarding
+        # headers as rate-limit identities. Handoff polling has a separate budget.
+        for field, limit in (("login", 320), ("username", 320), ("password", 4096),
+                             ("verifier", 43), ("token", 16384)):
+            if field in data and (not isinstance(data[field], str) or len(data[field]) > limit):
+                return web.json_response({"error": "Invalid sign-in request"}, status=400)
+        now = time.monotonic()
+        attempts = self._account_auth_attempts
+        for key, entry in list(attempts.items()):
+            if now - entry[0] >= 60:
+                attempts.pop(key, None)
+        password_login = not any(data.get(key) for key in ("refresh", "verifier", "token"))
+        key = (request.remote or "local", "password" if password_login else "session")
+        started, count = attempts.get(key, (now, 0))
+        if count >= (10 if password_login else 90) or (key not in attempts and len(attempts) >= 4096):
+            return web.json_response({"error": "Too many sign-in attempts. Try again in a minute."},
+                                     status=429, headers={"Retry-After": "60"})
+        attempts[key] = (started, count + 1)
         try:
             if data.get("refresh"):
                 session = await self.account_bridge.refresh(request.cookies.get("jv_refresh", ""))
@@ -2980,8 +3024,6 @@ class JuiceVaultWebRemote:
             return self._account_error(error)
 
     async def _api_user_logout(self, request):
-        if not await self._authenticate(request):
-            return web.json_response({"error": "Unauthorized"}, status=401)
         try:
             await self.account_bridge.revoke(request.headers.get("X-JuiceVault-Account-Token", ""),
                                              request.cookies.get("jv_refresh", ""))
