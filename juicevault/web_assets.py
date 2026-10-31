@@ -3182,6 +3182,11 @@ HTML_INDEX = """<!DOCTYPE html>
   </style>
 
   <style id="interface-refinement">
+    .project-support {width:100%;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:16px;padding:18px;border:1px solid var(--border-accent);border-radius:16px;background:var(--surface);text-align:left;}
+    .project-support strong {font-size:.9rem;color:var(--text);}
+    .project-support p {margin-top:5px;font-size:.78rem;line-height:1.6;color:var(--text-sub);}
+    .project-support a {min-height:44px;text-decoration:none;white-space:nowrap;}
+    @media(max-width:480px){.project-support{padding:16px;}.project-support a{width:100%;}}
     .graphic-eq-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;}.graphic-eq h3{font-size:1rem;}.graphic-eq p,.eq-headroom-note,.shared-audio-effects p{font-size:.75rem;color:var(--text-sub);line-height:1.6;margin:6px 0 14px;}
     .eq-preset-label{display:flex;align-items:center;gap:12px;font-size:.8rem;margin:16px 0;}.eq-preset-label select{flex:1;padding:10px;background:var(--surface-elevated);color:var(--text);border:1px solid var(--border);border-radius:10px;}
     .graphic-eq-bands{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;background:rgba(0,0,0,.2);border:1px solid var(--border);border-radius:14px;padding:16px 8px;}
@@ -4250,6 +4255,10 @@ HTML_INDEX = """<!DOCTYPE html>
 
     <!-- Footer Credits -->
     <footer class="app-footer">
+      <div class="project-support">
+        <div><strong>Support the project</strong><p>Enjoying JuiceVault? Help support its development on Ko-fi.</p></div>
+        <a class="btn-kinetic btn-primary" href="https://ko-fi.com/skidesign" target="_blank" rel="noopener noreferrer" aria-label="Support JuiceVault on Ko-fi (opens in a new tab)"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>Support on Ko-fi ↗</a>
+      </div>
       <div style="margin-bottom:12px;"><a href="#add-bot" onclick="document.getElementById('add-bot').open=true;" class="credit-author">Add JuiceVault to your server</a> · <a href="https://github.com/SKIZZOO/red-juicevault" target="_blank" rel="noopener noreferrer" class="credit-author">GitHub</a></div>
       <div class="footer-credit">
         <span>Bot crafted by <a href="https://sosocial.lol/ski" target="_blank" rel="noopener" class="credit-author">SKIZZOO</a></span>
