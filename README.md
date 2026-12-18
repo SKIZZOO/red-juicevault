@@ -99,7 +99,7 @@ Reproduce the captures with `node audit/capture_showcase.cjs audit/remote-previe
 - **Cached Voice Responses**: Over 105 core system phrases, volume levels, and error states are pre-synthesized into raw 48kHz 16-bit stereo PCM in memory at startup, eliminating TTS generation delays.
 - **Dynamic 18% Music Ducking & Lossless FIFO Queue**: Background music ducks smoothly to 18% during assistant speech and soundboard triggers, restored automatically via a non-blocking queue.
 - **Multi-Tier Speech Recognition**:
-  - *Tier 1*: Offline local `faster-whisper` running on CPU/RAM with zero API costs.
+  - *Tier 1*: Optional local `faster-whisper` running on CPU/RAM with zero API costs.
   - *Tier 2*: Free Google STT engine for passive chatter filtering.
   - *Tier 3*: Cloud Groq Whisper Large v3 Turbo for ultra-low latency command execution.
 - **Accent Adaptation**: Built-in pronunciation alias registry adapts to dialect variations and custom wake triggers.
@@ -304,6 +304,10 @@ Run the following commands in your Discord server:
 ### 3. Voice dependencies
 
 The bot owner can run `[p]jv installvc playback` for music or `[p]jv installvc` for music and Garmin. Fully restart Red after installation. Check `[p]jv status` for playback and `[p]jv vc status` for recognition.
+
+Red loads discord.py before Downloader loads cog libraries. JuiceVault therefore installs the voice extras in Red's own Python environment through the owner command above. Updating the cog leaves those packages alone. Playback still needs PyNaCl and DAVE.
+
+Local transcription is optional. To add it separately, stop Red and run `python -m pip install "faster-whisper>=1.0.0"` in the activated Red environment, then run `python -m pip check` before restarting. The first use may download a model. Without local transcription, speech can go to Google or configured Groq. Use `[p]jv vc off` to disable Discord listening.
 
 ### Voice repair
 

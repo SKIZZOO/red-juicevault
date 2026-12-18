@@ -1,13 +1,20 @@
 """Regression tests for Red updates and voice privacy without a Discord connection."""
 import asyncio
+import json
 import unittest
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock, Mock, patch
 
-from test_security import extracted
+from test_security import ROOT, extracted
 
 
 class VoiceRuntimeTests(unittest.IsolatedAsyncioTestCase):
+    def test_downloader_does_not_replace_native_voice_or_require_whisper(self):
+        metadata = json.loads((ROOT / "juicevault" / "info.json").read_text("utf8"))
+        for requirement in metadata["requirements"]:
+            self.assertFalse(requirement.lower().startswith(("pynacl", "davey", "faster-whisper")))
+        self.assertIn("jv installvc", metadata["install_msg"])
+
     def problem(self, **flags):
         return extracted("juicevault.py", "voice_problem", {"discord": NS(voice_client=NS(**flags))})(None)
 

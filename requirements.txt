@@ -4,4 +4,4 @@ PyNaCl>=1.5,<1.6
 davey>=0.1.0
 yt-dlp>=2025.01.15
 edge-tts>=7.0.0
-faster-whisper>=1.0.0
+# Optional local transcription (install separately): faster-whisper>=1.0.0
