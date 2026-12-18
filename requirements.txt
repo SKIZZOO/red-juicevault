@@ -1,7 +1,8 @@
 aiohttp>=3.8
 imageio-ffmpeg>=0.5
 PyNaCl>=1.5,<1.6
-davey>=0.1.0
+# discord.py 2.7.1 (Red 3.5.26) requires the pre-0.2 transition API.
+davey==0.1.7
 yt-dlp>=2025.01.15
 edge-tts>=7.0.0
 # Optional local transcription (install separately): faster-whisper>=1.0.0

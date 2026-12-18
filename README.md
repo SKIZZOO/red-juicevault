@@ -312,16 +312,21 @@ Local transcription is optional. To add it separately, stop Red and run `python 
 
 ### Voice repair
 
+If everyone sees a green speaking ring but hears silence, check `[p]jv status`. Red 3.5.26 uses discord.py 2.7.1, which cannot complete the [davey 0.2 key transitions](https://github.com/Rapptz/discord.py/issues/10557). For discord.py 2.7.0 or 2.7.1, stop Red and run `python -m pip install --only-binary=:all: "davey==0.1.7"` in the activated bot environment. Restart the whole process and check the loaded versions. The helper below applies this pin automatically.
+
 [Red's updater](https://docs.discord.red/en/stable/update_red.html) replaces the virtual environment during upgrades. Lavalink can connect even when discord.py cannot load PyNaCl or DAVE. JuiceVault now defers restore until a restart with working voice libraries. A cog reload alone cannot refresh Discord's startup imports.
 
-Stop Red and back up your instance first. For Red 3.5.25 or newer, run the following in PowerShell on the **bot host**. Adjust the environment path if needed. Skip the updater line if already current. Remove the last two package names for playback only.
+Stop Red and back up your instance first. For Red 3.5.25 or newer, run the following in PowerShell on the **bot host**. Adjust the environment path if needed. Skip the updater line if already current. Omit the line adding speech recognition packages for playback only.
 
 ```powershell
 $red = "$env:USERPROFILE\redenv\Scripts"
 & "$red\redbot-update.exe"
 $py = "$red\python.exe"
 $version = & $py -c "import importlib.metadata as m; print(m.version('discord.py'))"
-& $py -m pip install --only-binary=:all: "discord.py[voice]==$version" "imageio-ffmpeg>=0.5" discord-ext-voice-recv SpeechRecognition
+$packages = @("discord.py[voice]==$version", "imageio-ffmpeg>=0.5")
+if ($version -in @('2.7.0', '2.7.1')) { $packages += 'davey==0.1.7' }
+$packages += @('discord-ext-voice-recv', 'SpeechRecognition')
+& $py -m pip install --only-binary=:all: @packages
 & $py -m pip check
 & $py -c "import redbot, discord; print(redbot.__version__, discord.voice_client.has_nacl, discord.voice_client.has_dave)"
 ```

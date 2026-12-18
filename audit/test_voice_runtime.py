@@ -15,11 +15,17 @@ class VoiceRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(requirement.lower().startswith(("pynacl", "davey", "faster-whisper", "imageio-ffmpeg")))
         self.assertIn("jv installvc", metadata["install_msg"])
 
-    def problem(self, ffmpeg=True, **flags):
+    def problem(self, ffmpeg=True, version="2.7.1", dave=None, **flags):
         check = extracted("juicevault.py", "voice_problem", {
-            "discord": NS(voice_client=NS(**flags)), "shutil": NS(which=lambda path: ffmpeg)
+            "discord": NS(__version__=version, voice_state=NS(davey=dave), voice_client=NS(**flags)), "shutil": NS(which=lambda path: ffmpeg)
         })
         return check(NS(_ffmpeg_executable=lambda: "ffmpeg"))
+
+    def test_incompatible_davey_reports_offline_repair_only_on_affected_discord(self):
+        new = NS(__version__="0.2.1", DaveSession=NS(prepare_transition=Mock()))
+        self.assertIn("davey==0.1.7", self.problem(dave=new))
+        self.assertIsNone(self.problem(dave=NS(__version__="0.1.7", DaveSession=NS())))
+        self.assertIsNone(self.problem(version="2.8.0", dave=new))
 
     def test_missing_ffmpeg_reports_repair(self):
         self.assertIn("jv installvc playback", self.problem(ffmpeg=False))
@@ -72,6 +78,7 @@ class VoiceRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("discord.py[voice]==2.7.1", run.call_args.args[0])
             self.assertNotIn("SpeechRecognition", run.call_args.args[0])
             self.assertIn("imageio-ffmpeg>=0.5", run.call_args.args[0])
+            self.assertIn("davey==0.1.7", run.call_args.args[0])
             self.assertNotIn("private-url", str(msg.edit.await_args))
             await install(cog, ctx, "--upgrade")
             run.assert_called_once()

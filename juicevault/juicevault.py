@@ -307,6 +307,11 @@ class JuiceVault(commands.Cog):
         if missing:
             return ("Discord voice unavailable (" + ", ".join(missing) +
                     "). Bot owner: run jv installvc playback, then fully restart Red.")
+        # Check the module loaded by discord.py, even when Downloader has a second copy.
+        dave = getattr(getattr(discord, "voice_state", None), "davey", None)
+        if discord.__version__ in ("2.7.0", "2.7.1") and hasattr(getattr(dave, "DaveSession", None), "prepare_transition"):
+            return (f"discord.py {discord.__version__} cannot activate davey {dave.__version__} voice keys. "
+                    "Stop Red, install davey==0.1.7 in Red's environment and restart.")
         if not shutil.which(self._ffmpeg_executable()):
             return ("FFmpeg unavailable. Bot owner: run jv installvc playback, "
                     "then fully restart Red.")
@@ -2173,6 +2178,9 @@ class JuiceVault(commands.Cog):
             return
         # Resolve the extras for Red's exact discord.py. Never upgrade discord.py independently.
         packages = [f"discord.py[voice]=={discord.__version__}", "imageio-ffmpeg>=0.5"]
+        # discord.py issue 10557. The 0.2 API requires explicit key transitions.
+        if discord.__version__ in ("2.7.0", "2.7.1"):
+            packages.append("davey==0.1.7")
         if mode == "all":
             packages.extend(["discord-ext-voice-recv", "SpeechRecognition"])
         self._installing_voice = True
@@ -2683,6 +2691,8 @@ class JuiceVault(commands.Cog):
             f"**Player:** {'ON' if gid in self.tasks else 'OFF'}",
             f"**Voice:** {voice.channel.name if voice and voice.is_connected() else 'not connected'}",
             f"**Discord output:** {self._voice_output_status(ctx.guild)}",
+            f"**Voice libraries:** discord.py {discord.__version__}, davey "
+            f"{getattr(getattr(discord.voice_state, 'davey', None), '__version__', 'unavailable')}",
             f"**Volume:** {self.get_guild_volume(gid):.0%}",
             f"**Category:** `{category}`",
             f"**Now Playing:** {self._track_text(current) if current else 'nothing'}",
