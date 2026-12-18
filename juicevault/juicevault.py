@@ -298,6 +298,15 @@ class JuiceVault(commands.Cog):
             )
         return self.session
 
+    def voice_problem(self):
+        # discord.py caches these imports before Red loads Downloader libraries.
+        missing = [name for flag, name in (("has_nacl", "PyNaCl"), ("has_dave", "davey"))
+                   if getattr(discord.voice_client, flag, True) is False]
+        if missing:
+            return ("Discord voice unavailable (" + ", ".join(missing) +
+                    "). Bot owner: run jv installvc playback, then fully restart Red.")
+        return None
+
     async def _restore_players(self):
         try:
             await self.bot.wait_until_ready()
@@ -314,6 +323,11 @@ class JuiceVault(commands.Cog):
             for guild in self.bot.guilds:
                 if guild.voice_client and guild.voice_client.channel:
                     candidate_guild_ids.add(guild.id)
+
+            problem = self.voice_problem()
+            if problem and candidate_guild_ids:
+                log.error("Playback restore deferred. %s", problem)
+                return  # Keep both in-memory and persisted sessions intact.
 
             for guild_id in candidate_guild_ids:
                 if guild_id in self.tasks:
@@ -384,7 +398,7 @@ class JuiceVault(commands.Cog):
                 await self.config.guild(guild).channel_id.set(channel.id)
 
                 self.tasks[guild_id] = asyncio.create_task(self._player(guild, channel))
-                print(f"[JuiceVault Restore] ✅ Restored playback for {guild.name} in '{channel.name}' from position {self.play_positions.get(guild_id, 0.0):.1f}s")
+                print(f"[JuiceVault Restore] Scheduled playback for {guild.name} in '{channel.name}' from position {self.play_positions.get(guild_id, 0.0):.1f}s")
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -1021,6 +1035,11 @@ class JuiceVault(commands.Cog):
         task = asyncio.current_task()
         if self.tasks.get(gid) is not task:
             return
+        problem = self.voice_problem()
+        if problem:
+            self.last_error[gid] = problem
+            self.tasks.pop(gid, None)
+            return
         stop = self.stop_events[gid]
         skip = self.skip_events[gid]
         seek = self.seek_events.setdefault(gid, asyncio.Event())
@@ -1267,7 +1286,7 @@ class JuiceVault(commands.Cog):
                     self.web_remote.record_playback(elapsed_seconds=max(0.0, elapsed), completed=completed, guild_id=gid)
                 if explicit_skip or explicit_seek:
                     if voice.is_playing() or voice.is_paused():
-                        voice.stop()
+                        getattr(voice, "stop_playing", voice.stop)()
                     await self._wait_for_voice_idle(voice)
                 else:
                     await self._wait_for_voice_idle(voice)
@@ -1428,7 +1447,8 @@ class JuiceVault(commands.Cog):
             voice._jv_started_at = None
         event.set()
         if voice.is_playing() or voice.is_paused():
-            voice.stop()
+            # VoiceRecvClient.stop() would also shut down Garmin.
+            getattr(voice, "stop_playing", voice.stop)()
         return True
 
     async def _request_seek(self, guild_id, delta=0.0, target_position=None):
@@ -1457,7 +1477,7 @@ class JuiceVault(commands.Cog):
         self.play_positions[guild_id] = target
         self.playback_ready[guild_id] = False
         event.set()
-        voice.stop()
+        getattr(voice, "stop_playing", voice.stop)()
         return target
 
     def _is_skizzoo(self, member) -> bool:
@@ -1778,6 +1798,10 @@ class JuiceVault(commands.Cog):
 
     @jv.command(name="start")
     async def start(self, ctx):
+        problem = self.voice_problem()
+        if problem:
+            await ctx.send(problem)
+            return
         if not ctx.author.voice or not ctx.author.voice.channel:
             await ctx.send("Join a voice channel first.")
             return
@@ -2046,9 +2070,15 @@ class JuiceVault(commands.Cog):
     async def voice_commands_cmd(self, ctx, mode: str = None):
         """View status or toggle voice commands recognition in voice channels.
         Modes: 'on', 'off', 'status'"""
+        if (mode or "").lower() in ("on", "enable", "true", "off", "disable", "false"):
+            if not ctx.author.guild_permissions.manage_guild and not await self.bot.is_owner(ctx.author):
+                await ctx.send("Changing voice recognition requires Manage Server or bot ownership.")
+                return
         from .voice_recognition import is_voice_recognition_supported, is_voice_commands_enabled_for_guild, set_voice_commands_enabled_for_guild, attach_voice_command_sink, get_voice_client_cls
-
         supported, reason = is_voice_recognition_supported()
+        if self.voice_problem() and (mode or "").lower() not in ("off", "disable", "false"):
+            await ctx.send(self.voice_problem())
+            return
 
         if mode is not None and mode.lower() in ("on", "enable", "true"):
             if not supported:
@@ -2069,14 +2099,20 @@ class JuiceVault(commands.Cog):
                         voice_cls = get_voice_client_cls()
                         await ch.connect(reconnect=True, timeout=15, cls=voice_cls)
                     except Exception as exc:
-                        print(f"[JuiceVault Voice] Reconnect on enable failed: {exc}")
+                        log.warning("Voice reconnect failed for %s: %s", ctx.guild.id, type(exc).__name__)
+                        await ctx.send("Voice commands configured, but reconnect failed. Try jv start.")
+                        return
                 attach_voice_command_sink(self, ctx.guild)
-            await ctx.send("🎤 **Voice Command Recognition: ENABLED in Discord voice channel!**\n🎙️ **Wake Word: \"Garmin\"**\nSay **'Garmin, skip'**, **'Garmin, pause'**, **'Garmin, play'**, or **'Garmin, shuffle'**!")
+                if not getattr(ctx.guild.voice_client, "is_listening", lambda: False)():
+                    await ctx.send("Garmin is configured but could not start listening. Check jv vc status.")
+                    return
+            await ctx.send("🎤 **Voice commands enabled for this server. Use jv start to connect.**\n🎙️ **Wake Word: \"Garmin\"**\nSay **'Garmin, skip'**, **'Garmin, pause'**, **'Garmin, play'**, or **'Garmin, shuffle'**!")
         elif mode is not None and mode.lower() in ("off", "disable", "false"):
             await set_voice_commands_enabled_for_guild(self, ctx.guild.id, False)
             await ctx.send("🔇 **Voice Command Recognition: DISABLED in Discord voice channel.**")
         else:
             is_enabled = await is_voice_commands_enabled_for_guild(self, ctx.guild.id)
+            listening = is_enabled and supported and getattr(ctx.guild.voice_client, "is_listening", lambda: False)()
             embed = discord.Embed(
                 title="🎤 JuiceVault Voice Commands System (Wake Word: 'Garmin')",
                 color=0xA855F7 if is_enabled else 0x64748B,
@@ -2084,7 +2120,7 @@ class JuiceVault(commands.Cog):
             embed.add_field(
                 name="🔊 In-Discord Voice Channel Recognition",
                 value=(
-                    f"Status: **{'🟢 ACTIVE' if (supported and is_enabled) else ('🟡 READY (Disabled)' if supported else '⚪ Missing Python Packages')}**\n"
+                    f"Status: **{'🟢 ACTIVE' if listening else 'Configured, waiting for voice' if supported and is_enabled else ('🟡 READY (Disabled)' if supported else '⚪ Missing Python Packages')}**\n"
                     + (f"Installed & Ready!\nToggle with: `[p]jv vc on` or `[p]jv vc off`" if supported else f"Requires: `{reason}`\n💡 **Install automatically with: `[p]jv installvc`**\n*(or on host: `pip install discord-ext-voice-recv SpeechRecognition`)*")
                 ),
                 inline=False
@@ -2118,43 +2154,42 @@ class JuiceVault(commands.Cog):
 
     @jv.command(name="installvc", aliases=["installvoice", "installvoicerequirements"])
     @commands.is_owner()
-    async def install_vc_cmd(self, ctx):
-        """Automatically install voice command dependencies (discord-ext-voice-recv, SpeechRecognition, and davey)
-        directly into the bot's Python environment."""
-        msg = await ctx.send("⏳ **Instalare în curs...** Se instalează `discord-ext-voice-recv`, `SpeechRecognition` și `davey` (decriptare voce Discord E2EE) în mediul Python al botului...")
-        import sys
+    async def install_vc_cmd(self, ctx, mode: str = "all"):
+        """Install voice support in Red's interpreter. Use playback to omit recognition."""
         import subprocess
+        import sys
 
-        cmd = [sys.executable, "-m", "pip", "install", "discord-ext-voice-recv", "SpeechRecognition", "davey"]
+        if mode not in ("playback", "all"):
+            await ctx.send("Use jv installvc playback for music or jv installvc for Garmin too.")
+            return
+        if getattr(self, "_installing_voice", False):
+            await ctx.send("Voice installation already in progress.")
+            return
+        # Resolve the extras for Red's exact discord.py. Never upgrade discord.py independently.
+        packages = [f"discord.py[voice]=={discord.__version__}"]
+        if mode == "all":
+            packages.extend(["discord-ext-voice-recv", "SpeechRecognition"])
+        self._installing_voice = True
         try:
-            proc = await asyncio.to_thread(
-                subprocess.run,
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=180
-            )
-            if proc.returncode == 0:
-                import importlib
-                from . import voice_recognition
-                importlib.reload(voice_recognition)
-                from .voice_recognition import is_voice_recognition_supported, attach_voice_command_sink
-                supported, _ = is_voice_recognition_supported()
-                if supported and ctx.guild and ctx.guild.voice_client:
-                    attach_voice_command_sink(self, ctx.guild)
-                await msg.edit(
-                    content=(
-                        "✅ **Installation successful!**\n"
-                        "Packages `discord-ext-voice-recv`, `SpeechRecognition` and `davey` were installed successfully in the bot's environment!\n"
-                        "🎤 **Garmin voice commands are now ACTIVE!**\n"
-                        "Try speaking in voice: **„Hey Garmin, skip this song”** or **„Garmin, play Robbery”**!"
-                    )
+            msg = await ctx.send("Installing Discord voice dependencies in Red's Python environment…")
+            try:
+                proc = await asyncio.to_thread(
+                    subprocess.run,
+                    [sys.executable, "-m", "pip", "install", "--no-input", "--only-binary=:all:", *packages],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180,
                 )
+                success = proc.returncode == 0
+            except (OSError, subprocess.TimeoutExpired):
+                success = False
+            # Never post pip output (which may include private package URLs) in a guild.
+            if success:
+                await msg.edit(content="Voice packages installed. Fully restart Red, then check jv status."
+                               + (" Use jv vc on to enable Garmin." if mode == "all" else ""))
             else:
-                err = proc.stderr or proc.stdout
-                await msg.edit(content=f"❌ **Installation error:**\n```{err[:1500]}```")
-        except Exception as exc:
-            await msg.edit(content=f"❌ **Error:** `{exc}`")
+                await msg.edit(content="Voice install failed. Follow the Windows repair steps in "
+                               "https://github.com/SKIZZOO/red-juicevault#voice-repair")
+        finally:
+            self._installing_voice = False
 
     @jv.command(name="cookies", aliases=["cookie", "ytcookies", "setcookies"])
     @commands.is_owner()
@@ -2344,7 +2379,7 @@ class JuiceVault(commands.Cog):
                         if gid in self.skip_events:
                             self.skip_events[gid].set()
                         if voice and (voice.is_playing() or voice.is_paused()):
-                            voice.stop()
+                            getattr(voice, "stop_playing", voice.stop)()
                     else:
                         if voice and voice.channel:
                             self.stop_events[gid] = asyncio.Event()
@@ -2580,7 +2615,7 @@ class JuiceVault(commands.Cog):
         current = self.current.get(gid)
         queue_size = len(self.queues.get(gid, []))
         manual_size = len(self.manual_queues.get(gid, []))
-        error = self.last_error.get(gid)
+        error = self.voice_problem() or self.last_error.get(gid)
         lines = [
             f"**Player:** {'ON' if gid in self.tasks else 'OFF'}",
             f"**Voice:** {voice.channel.name if voice and voice.is_connected() else 'not connected'}",

@@ -55,7 +55,7 @@ class JuiceVaultPanelView(discord.ui.View):
             return
 
         event.set()
-        voice.stop()
+        getattr(voice, "stop_playing", voice.stop)()
         await self.panel.update_panel(self.guild_id)
 
     async def _refresh(self, interaction: discord.Interaction):

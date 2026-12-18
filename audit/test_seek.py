@@ -39,7 +39,7 @@ class SeekTests(unittest.IsolatedAsyncioTestCase):
             current_file_keys={},current_file_sessions={},history={},history_pos={},last_error={},
             skip_counts={},failure_counts={},_prefetched={},config=config,
             bot=NS(loop=loop,get_guild=lambda gid:guild,get_cog=lambda name:None),
-            _connect=lambda *args:result(voice),_disconnect=lambda *args:result(None),
+            voice_problem=lambda:None,_connect=lambda *args:result(voice),_disconnect=lambda *args:result(None),
             _download_track=lambda track:result('cached-song.wav'),
             _wait_for_voice_idle=lambda v:result(None),_ffmpeg_executable=lambda:'ffmpeg',
             _effect_filter=lambda effect:'anull',get_guild_volume=lambda gid:1,

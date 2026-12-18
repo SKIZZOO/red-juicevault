@@ -1,6 +1,6 @@
 aiohttp>=3.8
 imageio-ffmpeg>=0.5
-PyNaCl>=1.5
+PyNaCl>=1.5,<1.6
 davey>=0.1.0
 yt-dlp>=2025.01.15
 edge-tts>=7.0.0

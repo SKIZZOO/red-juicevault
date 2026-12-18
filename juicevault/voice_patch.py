@@ -13,6 +13,9 @@ from .voice_recognition import (
 
 async def stay_in_current_voice(self, guild, channel):
     """Respect manual Discord voice moves; only use channel as a reconnect fallback."""
+    problem = self.voice_problem()
+    if problem:
+        raise RuntimeError(problem)
     voice = guild.voice_client
     supported, _ = is_voice_recognition_supported()
     vc_enabled = await is_voice_commands_enabled_for_guild(self, guild.id)
@@ -28,11 +31,14 @@ async def stay_in_current_voice(self, guild, channel):
                 voice_cls = get_voice_client_cls()
                 voice = await ch.connect(reconnect=True, timeout=15, cls=voice_cls)
             except Exception as exc:
-                print(f"[JuiceVault Voice] Failed upgrading voice client: {exc}")
+                print(f"[JuiceVault Voice] Failed upgrading voice client: {type(exc).__name__}")
+                if not voice.is_connected():
+                    voice = await ch.connect(reconnect=True, timeout=30)
 
         if not hasattr(voice, "_jv_connected_at"):
             voice._jv_connected_at = time.time()
-        attach_voice_command_sink(self, guild)
+        if supported and vc_enabled and hasattr(voice, "listen"):
+            attach_voice_command_sink(self, guild)
         return voice
 
     # Clean up any stale or half-closed voice client to clear gateway handshake collisions
@@ -76,7 +82,8 @@ async def stay_in_current_voice(self, guild, channel):
     if not hasattr(connected_voice, "_jv_connected_at"):
         connected_voice._jv_connected_at = time.time()
 
-    attach_voice_command_sink(self, guild)
+    if supported and vc_enabled and hasattr(connected_voice, "listen"):
+        attach_voice_command_sink(self, guild)
     return connected_voice
 
 

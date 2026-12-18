@@ -272,7 +272,7 @@ JuiceVault stores server/channel IDs, player settings and resume state, aggregat
 
 The browser stores pairing/account access tokens, device preferences and playback state locally. Refresh tokens use an HttpOnly cookie. Use account sign-out and Garmin disconnect/unlink controls to end access. A full bot restart clears in-memory account sessions; signing into the remote restores them. Local favorites remain separate from juice.v liked songs.
 
-Discord voice recognition is enabled by default for connected playback when its optional dependencies are available; use `[p]jv vc off` to disable it for a server. Buffered speech may go to Google or Groq when local transcription is unavailable. Recognized speech can appear in bot console logs, and learned queries/wake words can persist. Speak a command sends a short browser recording to the bot. The bot decodes it in memory with FFmpeg and tries local Whisper, an existing configured Groq key, then Google if SpeechRecognition is installed. Audio is not written to a recording file. Hands-free recognition uses the browser's speech service. Spoken replies use Microsoft Edge TTS; music, artwork, account and search requests contact the relevant providers. The local Whisper model may download model files on its first run.
+Discord voice recognition is enabled by default for connected playback when its optional dependencies are available; the bot owner or a member with Manage Server can disable it with `[p]jv vc off`. Music controls remain available to members. Buffered speech may go to Google or Groq when local transcription is unavailable. JuiceVault no longer prints passive transcripts or spoken commands to the console. Learned queries and wake words can persist. Speak a command sends a short browser recording to the bot. The bot decodes it in memory with FFmpeg and tries local Whisper, an existing configured Groq key, then Google if SpeechRecognition is installed. Audio is not written to a recording file. Hands-free recognition uses the browser's speech service. Spoken replies use Microsoft Edge TTS; music, artwork, account and search requests contact the relevant providers. The local Whisper model may download model files on its first run.
 
 Owner-configured API keys, media cookies, tunnel credentials and pairing secrets persist in cog data. Uninstalling the cog does not automatically erase that data, browser storage or operator-managed logs. Bot operators must handle any remaining data removal themselves. The MIT license covers this repository's software; third-party services and media have their own terms and rights.
 
@@ -287,7 +287,7 @@ The Web Remote also has a public **Add JuiceVault to your Discord server** setup
 ![Website bot installation guide](docs/add-bot-setup.jpg)
 
 ### 1. Prerequisites
-- Python 3.9 or higher
+- Python 3.11 recommended for Red 3.5.26 on Windows
 - [Red-DiscordBot V3](https://github.com/Cog-Creators/Red-DiscordBot) instance
 - [FFmpeg](https://ffmpeg.org/) installed and available in the operating system `PATH`
 - Cloudflared binary (optional, managed automatically for Cloudflare tunnels)
@@ -301,17 +301,29 @@ Run the following commands in your Discord server:
 [p]load juicevault
 ```
 
-### 3. Voice Dependencies Installation
-For full Garmin Voice AI support (local speech recognition, audio capture, and neural voice synthesis):
+### 3. Voice dependencies
 
-```text
-[p]jv installvc
+The bot owner can run `[p]jv installvc playback` for music or `[p]jv installvc` for music and Garmin. Fully restart Red after installation. Check `[p]jv status` for playback and `[p]jv vc status` for recognition.
+
+### Voice repair
+
+[Red's updater](https://docs.discord.red/en/stable/update_red.html) replaces the virtual environment during upgrades. Lavalink can connect even when discord.py cannot load PyNaCl or DAVE. JuiceVault now defers restore until a restart with working voice libraries. A cog reload alone cannot refresh Discord's startup imports.
+
+Stop Red and back up your instance first. For Red 3.5.25 or newer, run the following in PowerShell on the **bot host**. Adjust the environment path if needed. Skip the updater line if already current. Remove the last two package names for playback only.
+
+```powershell
+$red = "$env:USERPROFILE\redenv\Scripts"
+& "$red\redbot-update.exe"
+$py = "$red\python.exe"
+$version = & $py -c "import importlib.metadata as m; print(m.version('discord.py'))"
+& $py -m pip install --only-binary=:all: "discord.py[voice]==$version" discord-ext-voice-recv SpeechRecognition
+& $py -m pip check
+& $py -c "import redbot, discord; print(redbot.__version__, discord.voice_client.has_nacl, discord.voice_client.has_dave)"
 ```
 
-Alternatively, install required packages manually in your Red-DiscordBot virtual environment:
-```bash
-pip install discord-ext-voice-recv SpeechRecognition edge-tts faster-whisper
-```
+Expect two `True` values. If an earlier step fails, resolve it before continuing. Alternatively, from this checkout in PowerShell 7 run [the helper](scripts/Update-JuiceVault.ps1) with `.\scripts\Update-JuiceVault.ps1 -UpdateRed -Garmin`. Omit `-UpdateRed` for repair only. Use `-Venv` for a custom environment.
+
+Start Red normally, run `[p]cog update`, follow the reload prompt, then check `[p]jv status` in each server. If no session was saved, join voice and run `[p]jv start`.
 
 ### 4. Activating Garmin Voice Assistant
 Connect to a voice channel and execute:

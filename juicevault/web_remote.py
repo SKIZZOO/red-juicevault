@@ -1420,6 +1420,11 @@ class JuiceVaultWebRemote:
                 else:
                     voice.resume()
             elif gid not in main.tasks:
+                problem = main.voice_problem()
+                if problem:
+                    if ws:
+                        await ws.send_str(json.dumps({"type": "toast", "message": problem}))
+                    return
                 # Start if not running
                 channel_id = await main.config.guild(guild).channel_id()
                 channel = guild.get_channel(channel_id) if channel_id else None
@@ -1472,7 +1477,7 @@ class JuiceVaultWebRemote:
                 if ui:
                     ui.repeat_queued[gid] = False
                 if voice and (voice.is_playing() or voice.is_paused()):
-                    voice.stop()
+                    getattr(voice, "stop_playing", voice.stop)()
         elif action_name == "replay_history":
             idx = int(payload.get("index", 0))
             hist = list(reversed(getattr(main, "history", {}).get(gid, [])))
@@ -1487,7 +1492,7 @@ class JuiceVaultWebRemote:
                 if ui:
                     ui.repeat_queued[gid] = False
                 if voice and (voice.is_playing() or voice.is_paused()):
-                    voice.stop()
+                    getattr(voice, "stop_playing", voice.stop)()
         elif action_name == "seek":
             delta = float(payload.get("delta", 10))
             await main._request_seek(gid, delta=delta)
@@ -2124,7 +2129,7 @@ class JuiceVaultWebRemote:
             main.skip_events[gid].set()
         voice = guild.voice_client
         if voice and (voice.is_playing() or voice.is_paused()):
-            voice.stop()
+            getattr(voice, "stop_playing", voice.stop)()
 
         await self.broadcast_state(gid)
         title = track.get("title") or track.get("name") or "Track"
@@ -2330,7 +2335,7 @@ class JuiceVaultWebRemote:
                     main.skip_events[gid].set()
                 voice = guild.voice_client
                 if voice and (voice.is_playing() or voice.is_paused()):
-                    voice.stop()
+                    getattr(voice, "stop_playing", voice.stop)()
                 msg = f"Playing playlist now ({len(valid_tracks)} tracks)"
             else:
                 queue.extend(valid_tracks)
@@ -2345,7 +2350,7 @@ class JuiceVaultWebRemote:
                     main.skip_events[gid].set()
                 voice = guild.voice_client
                 if voice and (voice.is_playing() or voice.is_paused()):
-                    voice.stop()
+                    getattr(voice, "stop_playing", voice.stop)()
                 msg = f"Playing now: '{clean_t.get('title')}'"
             else:
                 main.manual_queues.setdefault(gid, []).append(clean_t)
@@ -2715,7 +2720,7 @@ class JuiceVaultWebRemote:
             main.skip_events[gid].set()
         voice = guild.voice_client
         if voice and (voice.is_playing() or voice.is_paused()):
-            voice.stop()
+            getattr(voice, "stop_playing", voice.stop)()
         await self.broadcast_state(gid)
         return web.json_response({"success": True, "message": f"Replaying: {track.get('title', 'Track')}"})
 

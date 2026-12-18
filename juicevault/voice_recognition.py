@@ -630,8 +630,7 @@ async def _recognize_speech_groq(mono_16k: bytes, api_key: str, prompt: str = No
                     text = (result.get("text") or "").strip()
                     return text, "en-US"
                 else:
-                    err_text = await resp.text()
-                    print(f"[JuiceVault Voice Groq] API error {resp.status}: {err_text[:160]}")
+                    print(f"[JuiceVault Voice Groq] API error {resp.status}")
                     return None, "en-US"
     except Exception as exc:
         print(f"[JuiceVault Voice Groq] Network exception: {exc}")
@@ -1230,7 +1229,7 @@ async def _synthesize_edge_tts(clean_tts: str, persona: str = "anime") -> bytes:
                 chunks.append(chunk["data"])
         return b''.join(chunks)
     except Exception as exc:
-        print(f"[JuiceVault Edge-TTS] Voice synthesis error for '{clean_tts}': {exc}")
+        print(f"[JuiceVault Edge-TTS] Voice synthesis error: {type(exc).__name__}")
         return b''
 
 
@@ -1274,7 +1273,7 @@ async def _fetch_tts_bytes(clean_tts: str, persona: str = "anime") -> bytes:
                     return None
                 data = await asyncio.to_thread(_dl)
             except Exception as exc:
-                print(f"[JuiceVault Voice TTS] Download error for '{clean_tts}': {exc}")
+                print(f"[JuiceVault Voice TTS] Download error: {type(exc).__name__}")
 
     if data and len(data) >= 100:
         _TTS_RAM_CACHE[cache_key] = data
@@ -1381,8 +1380,6 @@ async def _play_pcm_unlocked(guild, voice, pcm_bytes: bytes, desc: str = "") -> 
 
     try:
         if voice.is_paused() and mixer is not None:
-            if desc:
-                print(f"[JuiceVault Voice TTS] 🔊 Speaking over paused player in '{guild.name}': {desc}")
             prev_target = mixer.target_volume
             mixer.target_volume = 0.0
             mixer.current_volume = 0.0
@@ -1399,8 +1396,6 @@ async def _play_pcm_unlocked(guild, voice, pcm_bytes: bytes, desc: str = "") -> 
             return True
 
         elif voice.is_playing() and mixer is not None:
-            if desc:
-                print(f"[JuiceVault Voice TTS] 🔊 RAM Instant Speaking over ducked music (18%) in '{guild.name}': {desc}")
             overlay = MemoryPCMAudioSource(pcm_bytes)
             mixer.set_overlay(overlay)
             while mixer.is_overlay_playing() and (time.monotonic() - start_t < timeout):
@@ -1417,8 +1412,6 @@ async def _play_pcm_unlocked(guild, voice, pcm_bytes: bytes, desc: str = "") -> 
                 while voice.is_playing() and (time.monotonic() - wait_start < 0.35):
                     await asyncio.sleep(0.03)
 
-            if desc:
-                print(f"[JuiceVault Voice TTS] 🔊 RAM Instant Speaking in '{guild.name}': {desc}")
             src = MemoryPCMAudioSource(pcm_bytes)
             try:
                 voice.play(src)
@@ -1596,7 +1589,6 @@ async def speak_in_voice(guild, text: str, persona: str = None, lang: str = "en"
                         voice.pause()
                     mixer.target_volume = prev_target
                 elif voice.is_playing() and mixer is not None:
-                    print(f"[JuiceVault Voice TTS] 🔊 Speaking over ducked music (18%) in '{guild.name}': \"{clean_tts}\" ({persona})")
                     overlay = discord.FFmpegPCMAudio(path, executable=exe)
                     mixer.set_overlay(overlay)
                     while mixer.is_overlay_playing() and (time.monotonic() - start_t < timeout):
@@ -1609,7 +1601,6 @@ async def speak_in_voice(guild, text: str, persona: str = None, lang: str = "en"
                         wait_start = time.monotonic()
                         while voice.is_playing() and (time.monotonic() - wait_start < 0.35):
                             await asyncio.sleep(0.02)
-                    print(f"[JuiceVault Voice TTS] 🔊 Speaking in '{guild.name}': \"{clean_tts}\" ({persona})")
                     voice.play(discord.FFmpegPCMAudio(path, executable=exe))
                     while voice.is_playing() and (time.monotonic() - start_t < timeout):
                         if not voice.is_connected():
@@ -1799,10 +1790,17 @@ async def set_voice_commands_enabled_for_guild(cog, guild_id, enabled: bool):
         except Exception:
             pass
 
-    # Update active sink if connected
-    sink = _active_sinks.get(guild_id)
-    if sink:
-        sink._active = bool(enabled)
+    if not enabled:
+        guild = cog.bot.get_guild(guild_id)
+        voice = guild.voice_client if guild else None
+        sink = _active_sinks.get(guild_id)
+        if sink:
+            sink.cleanup()
+        # A previous cog instance may still own the reader after a hot reload.
+        current = getattr(voice, "sink", None)
+        if current and getattr(current, "guild_id", None) == guild_id and hasattr(current, "_wake_windows"):
+            current.cleanup()
+            voice.stop_listening()
 
 
 if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
@@ -1844,7 +1842,8 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
             self._active_session_expires = 0.0  # Monotonic deadline for the active interaction
             self._active = True
             self._recognizer = sr.Recognizer()
-            self._worker_task = asyncio.create_task(self._process_silence_loop())
+            self._loop = asyncio.get_running_loop()
+            self._worker_task = self._loop.create_task(self._process_silence_loop())
 
         def _lock_session(self, user_id: int, duration: float = 25.0):
             """Track active session user."""
@@ -1886,8 +1885,6 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
 
                 with self._lock:
                     buf = self._buffers.setdefault(uid, bytearray())
-                    if len(buf) == 0:
-                        print(f"[JuiceVault Voice] 🎙️ Audio received from {getattr(user, 'display_name', user)} - listening...")
                     # Buffer up to 10 seconds of 48kHz 16-bit stereo PCM audio (~1,920,000 bytes)
                     if len(buf) < 1_920_000:
                         buf.extend(pcm)
@@ -1965,7 +1962,7 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                     if gid in self.cog.skip_events:
                         self.cog.skip_events[gid].set()
                     if voice and (voice.is_playing() or voice.is_paused()):
-                        voice.stop()
+                        getattr(voice, "stop_playing", voice.stop)()
                 else:
                     if voice and voice.channel:
                         self.cog.stop_events[gid] = asyncio.Event()
@@ -2029,7 +2026,7 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                 if gid in self.cog.skip_events:
                     self.cog.skip_events[gid].set()
                 if voice and (voice.is_playing() or voice.is_paused()):
-                    voice.stop()
+                    getattr(voice, "stop_playing", voice.stop)()
 
             return True
 
@@ -2040,8 +2037,6 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
 
             now = time.monotonic()
             guild = self.bot.get_guild(self.guild_id)
-            user = guild.get_member(user_id) if guild else None
-            user_name = user.display_name if user else f"User {user_id}"
 
             try:
                 mono_16k = self._downsample_to_16k_mono(pcm_bytes)
@@ -2110,7 +2105,6 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                 return
 
             clean = _normalize_speech(text)
-            print(f"[JuiceVault Voice] Speech from {user_name}: '{text}' (normalized: '{clean}') [active={is_pending or in_wake_window}]")
 
             # 2. WAKE WORD DETECTION (Permissive matcher + custom learned words + fuzzy matching)
             custom_words = await get_learned_wake_words(self.cog, self.guild_id)
@@ -2127,7 +2121,6 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                     # User only said "Garmin" / "Hey Garmin" / "Ok Garmin" -> open 15s wake window and play Siri listening chime!
                     with self._lock:
                         self._wake_windows[user_id] = time.monotonic() + 15.0
-                    print(f"[JuiceVault Voice] Wake word '{wake_word}' activated by {user_name} ({persona}). Waiting for command...")
                     await self._notify(guild, f"🎤 **[Garmin]** Listening... (Say your command) 🟢")
                     await play_beep_sound(guild, "listening")
                     return
@@ -2143,7 +2136,6 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                         self._wake_windows.pop(user_id, None)
                 else:
                     # Passive chatter between people in call! Discard with ZERO Groq tokens!
-                    print(f"[JuiceVault Voice] Passive chatter ignored from {user_name} (no 'Garmin' wake word): '{clean}'")
                     return
 
             clean_cmd = clean_cmd.strip().strip(",.:;!?- ")
@@ -2152,7 +2144,6 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                 return
 
             persona = await get_guild_persona(self.cog, self.guild_id)
-            print(f"[JuiceVault Voice Command] {user_name} -> Garmin command: '{clean_cmd}' (full: '{clean}') [persona={persona}]")
 
             intent = parse_command(clean_cmd) or {'action': 'reply', 'message': 'I did not understand that request. ' + HELP}
             self._lock_session(user_id, duration=30)
@@ -2241,7 +2232,6 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                 except Exception:
                     groq_text = None
                 if groq_text:
-                    print(f"[JuiceVault Voice Groq] ⚡ Whisper Large v3 Turbo: '{groq_text}'")
                     return groq_text, "en-US"
 
             # 3. Fallback to Google STT
@@ -2288,15 +2278,24 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
 
                 for ch in target_channels:
                     try:
-                        await ch.send(message, delete_after=35)
+                        await ch.send(message, delete_after=35, allowed_mentions=discord.AllowedMentions.none())
                     except Exception:
                         pass
-                print(f"[JuiceVault Voice Notification] {message}")
             except Exception as exc:
                 print(f"[JuiceVault Voice] Failed sending notification: {exc}")
 
         def cleanup(self):
             self._active = False
+            # discord-ext-voice-recv also calls cleanup from its reader thread.
+            if not hasattr(self, "_loop") or self._loop.is_closed():
+                return
+            try:
+                running = asyncio.get_running_loop()
+            except RuntimeError:
+                running = None
+            if running is not self._loop:
+                self._loop.call_soon_threadsafe(self.cleanup)
+                return
             self._unlock_session()
             if hasattr(self, "_worker_task") and not self._worker_task.done():
                 self._worker_task.cancel()
@@ -2304,13 +2303,13 @@ if VOICE_RECV_AVAILABLE and SPEECH_RECOGNITION_AVAILABLE:
                 task.cancel()
             self._dispatch_tasks.clear()
             self._all_dispatch_tasks.clear()
-            _active_sinks.pop(self.guild_id, None)
+            if _active_sinks.get(self.guild_id) is self:
+                _active_sinks.pop(self.guild_id, None)
 
 
 
 def attach_voice_command_sink(cog, guild):
     """Attach VoiceCommandAudioSink to the active voice client if supported and enabled."""
-    prewarm_voice_cache()
     if not VOICE_RECV_AVAILABLE or not SPEECH_RECOGNITION_AVAILABLE:
         print(f"[JuiceVault Voice] Cannot attach voice sink in {getattr(guild, 'name', 'unknown')}: missing discord-ext-voice-recv or SpeechRecognition")
         return
@@ -2335,7 +2334,6 @@ def attach_voice_command_sink(cog, guild):
         try:
             if voice.is_listening():
                 voice.stop_listening()
-                time.sleep(0.04)
         except Exception:
             pass
 
@@ -2348,17 +2346,11 @@ def attach_voice_command_sink(cog, guild):
             except Exception:
                 pass
         _active_sinks[guild.id] = sink
+        try:
+            prewarm_voice_cache()
+        except RuntimeError:
+            pass
         print(f"[JuiceVault Voice Recognition] 🟢 ACTIVE: Listening for voice commands in '{guild.name}' (Wake Word: 'Garmin')...")
     except Exception as exc:
+        sink.cleanup()
         print(f"[JuiceVault Voice Recognition] Sink attach note in '{guild.name}': {exc}")
-        if voice.is_listening() and existing_sink:
-            # Still listening with existing sink - keep it active!
-            _active_sinks[guild.id] = existing_sink
-            existing_sink._active = True
-
-
-# Kick off background pre-warming of chimes and voice cache upon module load
-try:
-    prewarm_voice_cache()
-except Exception:
-    pass

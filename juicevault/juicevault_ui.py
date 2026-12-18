@@ -155,7 +155,7 @@ class JuiceVaultPanelView(discord.ui.View):
         if cog is None or self.guild_id not in cog.tasks or voice is None or not history:
             await interaction.followup.send("There is no previous track.", ephemeral=True); return
         previous = history.pop(); cog.manual_queues.setdefault(self.guild_id, []).insert(0, previous); self.panel.repeat_queued[self.guild_id] = False
-        if voice.is_playing() or voice.is_paused(): voice.stop()
+        if voice.is_playing() or voice.is_paused(): getattr(voice, "stop_playing", voice.stop)()
         await self.panel.update_panel(self.guild_id); await interaction.followup.send(f"⏮️ Going back to **{cog._track_text(previous)}**.", ephemeral=True)
 
     async def _repeat(self, interaction):

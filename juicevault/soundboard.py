@@ -425,7 +425,7 @@ async def play_soundboard_in_guild(main_cog, guild_id, sound_id):
 
     # 5. Stop voice playback so _player loop immediately triggers and plays the soundboard sound
     if voice.is_playing() or voice.is_paused():
-        voice.stop()
+        getattr(voice, "stop_playing", voice.stop)()
     else:
         skip_evt = main_cog.skip_events.get(gid)
         if skip_evt:
@@ -445,7 +445,7 @@ async def stop_soundboard_in_guild(main_cog, guild_id):
         return False, "No soundboard sound is currently playing."
 
     if voice and (voice.is_playing() or voice.is_paused()):
-        voice.stop()
+        getattr(voice, "stop_playing", voice.stop)()
         return True, "Stopped soundboard sound."
 
     return False, "Voice is not active."
