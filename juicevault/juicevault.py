@@ -307,6 +307,9 @@ class JuiceVault(commands.Cog):
         if missing:
             return ("Discord voice unavailable (" + ", ".join(missing) +
                     "). Bot owner: run jv installvc playback, then fully restart Red.")
+        if not shutil.which(self._ffmpeg_executable()):
+            return ("FFmpeg unavailable. Bot owner: run jv installvc playback, "
+                    "then fully restart Red.")
         return None
 
     async def _restore_players(self):
@@ -409,7 +412,9 @@ class JuiceVault(commands.Cog):
     def _ffmpeg_executable(self):
         if imageio_ffmpeg is not None:
             try:
-                return imageio_ffmpeg.get_ffmpeg_exe()
+                executable = imageio_ffmpeg.get_ffmpeg_exe()
+                if shutil.which(executable):
+                    return executable
             except Exception:
                 pass
         return "ffmpeg"
@@ -2167,7 +2172,7 @@ class JuiceVault(commands.Cog):
             await ctx.send("Voice installation already in progress.")
             return
         # Resolve the extras for Red's exact discord.py. Never upgrade discord.py independently.
-        packages = [f"discord.py[voice]=={discord.__version__}"]
+        packages = [f"discord.py[voice]=={discord.__version__}", "imageio-ffmpeg>=0.5"]
         if mode == "all":
             packages.extend(["discord-ext-voice-recv", "SpeechRecognition"])
         self._installing_voice = True

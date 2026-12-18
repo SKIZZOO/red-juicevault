@@ -33,10 +33,11 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Red update failed. Resolve the updater error first.' }
     }
     $version = Invoke-RedPython -c "import importlib.metadata as m; print(m.version('discord.py'))"
-    $packages = @("discord.py[voice]==$version")
+    $packages = @("discord.py[voice]==$version", "imageio-ffmpeg>=0.5")
     if ($Garmin) { $packages += @('discord-ext-voice-recv', 'SpeechRecognition') }
     Invoke-RedPython -m pip install --no-input --only-binary=:all: @packages
     Invoke-RedPython -m pip check
+    Invoke-RedPython -c "import imageio_ffmpeg,subprocess; subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-version'], stdout=subprocess.DEVNULL, check=True)"
     Invoke-RedPython -c "import redbot,discord,nacl.secret,davey; print('Red',redbot.__version__,'discord.py',discord.__version__); assert discord.voice_client.has_nacl and discord.voice_client.has_dave, 'Voice is unavailable'"
     if ($Garmin) { Invoke-RedPython -c "from discord.ext import voice_recv; import speech_recognition" }
     Write-Host 'Voice dependencies verified. Start Red normally, run [p]cog update, then [p]jv status.'

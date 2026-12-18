@@ -901,15 +901,16 @@ def _get_siri_chime_wav_path() -> str:
 def _get_ffmpeg_exe() -> str:
     """Find FFmpeg executable via imageio_ffmpeg, which is standard in Red-DiscordBot envs, or system PATH."""
     global _FFMPEG_EXE_CACHE
-    if _FFMPEG_EXE_CACHE:
+    import shutil
+    if _FFMPEG_EXE_CACHE and shutil.which(_FFMPEG_EXE_CACHE):
         return _FFMPEG_EXE_CACHE
     try:
         import imageio_ffmpeg
         _FFMPEG_EXE_CACHE = imageio_ffmpeg.get_ffmpeg_exe()
-        return _FFMPEG_EXE_CACHE
+        if shutil.which(_FFMPEG_EXE_CACHE):
+            return _FFMPEG_EXE_CACHE
     except Exception:
         pass
-    import shutil
     res = shutil.which("ffmpeg") or "ffmpeg"
     _FFMPEG_EXE_CACHE = res
     return res

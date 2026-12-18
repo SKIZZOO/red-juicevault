@@ -290,7 +290,7 @@ The Web Remote also has a public **Add JuiceVault to your Discord server** setup
 ### 1. Prerequisites
 - Python 3.11 recommended for Red 3.5.26 on Windows
 - [Red-DiscordBot V3](https://github.com/Cog-Creators/Red-DiscordBot) instance
-- [FFmpeg](https://ffmpeg.org/) installed and available in the operating system `PATH`
+- [FFmpeg](https://ffmpeg.org/) from the voice setup below or already on `PATH`
 - Cloudflared binary (optional, managed automatically for Cloudflare tunnels)
 
 ### 2. Cog Installation
@@ -306,7 +306,7 @@ Run the following commands in your Discord server:
 
 The bot owner can run `[p]jv installvc playback` for music or `[p]jv installvc` for music and Garmin. Fully restart Red after installation. Check `[p]jv status` for playback and `[p]jv vc status` for recognition.
 
-Red loads discord.py before Downloader loads cog libraries. JuiceVault therefore installs the voice extras in Red's own Python environment through the owner command above. Updating the cog leaves those packages alone. Playback still needs PyNaCl and DAVE.
+Red loads discord.py before Downloader loads cog libraries. JuiceVault therefore installs the voice extras in Red's own Python environment through the owner command above. Updating the cog leaves those packages alone. Playback still needs PyNaCl, DAVE and FFmpeg. Both installer modes include `imageio-ffmpeg` so Downloader does not try to replace an active FFmpeg executable on Windows.
 
 Local transcription is optional. To add it separately, stop Red and run `python -m pip install "faster-whisper>=1.0.0"` in the activated Red environment, then run `python -m pip check` before restarting. The first use may download a model. Without local transcription, speech can go to Google or configured Groq. Use `[p]jv vc off` to disable Discord listening.
 
@@ -321,7 +321,7 @@ $red = "$env:USERPROFILE\redenv\Scripts"
 & "$red\redbot-update.exe"
 $py = "$red\python.exe"
 $version = & $py -c "import importlib.metadata as m; print(m.version('discord.py'))"
-& $py -m pip install --only-binary=:all: "discord.py[voice]==$version" discord-ext-voice-recv SpeechRecognition
+& $py -m pip install --only-binary=:all: "discord.py[voice]==$version" "imageio-ffmpeg>=0.5" discord-ext-voice-recv SpeechRecognition
 & $py -m pip check
 & $py -c "import redbot, discord; print(redbot.__version__, discord.voice_client.has_nacl, discord.voice_client.has_dave)"
 ```
