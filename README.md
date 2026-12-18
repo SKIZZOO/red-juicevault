@@ -159,7 +159,8 @@ Default command prefix: `[p]` (e.g. `!jv` or `4jv`)
 [p]jv rewind10                    Jump backward 10 seconds in current track
 [p]jv shuffle                     Randomize remaining tracks in active queue
 [p]jv volume <0-150>              Set music output volume (alias: vol)
-[p]jv status                      Display active stream statistics and DSP status
+[p]jv status                      Check volume, mute, audio frames and packet attempts
+[p]jv reconnect                   Rejoin voice at the same song position and keep the queue
 [p]jv lyrics                      Retrieve and display synchronized lyrics
 ```
 

@@ -2,19 +2,23 @@
 import asyncio
 import os
 import secrets
-import tempfile
+import subprocess
 import unittest
 from types import SimpleNamespace as NS
 from test_security import ConfigValue, extracted, result, remote
 
 class SeekTests(unittest.IsolatedAsyncioTestCase):
-    async def playback(self, delta=0, position=None, paused=False, initial=20, pending=False):
-        starts, logs, checkpoints = [], [], asyncio.Queue()
+    async def playback(self, delta=0, position=None, paused=False, initial=20, pending=False, reconnect=False):
+        starts, joins, checkpoints = [], [], asyncio.Queue()
         catalog_calls = []
         async def fetch_tracks(category):
             catalog_calls.append(category)
             return [{"id":"next","length":"2:00"}]
         class Voice:
+            channel = NS(id=2)
+            async def disconnect(self, force):
+                joins.append(self.channel.id)
+            def is_connected(self): return True
             playing = False
             paused = False
             def is_playing(self): return self.playing
@@ -31,7 +35,7 @@ class SeekTests(unittest.IsolatedAsyncioTestCase):
         loop = asyncio.get_running_loop()
         clock = NS(monotonic=lambda: 100)
         config = NS(guild=lambda g: NS(enabled=ConfigValue(),channel_id=ConfigValue(),category=ConfigValue('all')))
-        player = NS(tasks={},stop_events={1:asyncio.Event()},skip_events={1:asyncio.Event()},
+        player = NS(_voice_rejoins=set(),tasks={},stop_events={1:asyncio.Event()},skip_events={1:asyncio.Event()},
             seek_events={1:asyncio.Event()},seek_targets={},pause_after_seek={},manual_queues={},
             queues={1:[{'id':'song','length':'2:00','_resume_position':initial,'_resume_was_playing':not paused}]},
             CATEGORY_URLS={'all':'fixture'},fetch_tracks=fetch_tracks,
@@ -47,8 +51,6 @@ class SeekTests(unittest.IsolatedAsyncioTestCase):
             _get_last_track_to_resume=lambda guild:result(None),
             _parse_duration=lambda value:120,_track_text=lambda t:'Song',
             _schedule_file_removal=lambda *args:None,_preserved_files=set())
-        def log_file(**kwargs):
-            file = tempfile.TemporaryFile();logs.append(file);return file
         notified = set()
         async def broadcast(gid):
             identity = player.playback_ids.get(gid)
@@ -59,8 +61,8 @@ class SeekTests(unittest.IsolatedAsyncioTestCase):
         get_position = extracted('juicevault.py','get_position',{'time':clock})
         player.get_position = lambda gid: get_position(player,gid)
         request = extracted('juicevault.py','_request_seek')
-        worker = extracted('juicevault.py','_player',dict(asyncio=asyncio,time=clock,secrets=secrets,os=os,
-            __package__='seek_fixture',tempfile=NS(NamedTemporaryFile=log_file),discord=NS(FFmpegPCMAudio=lambda path,**kw:kw)))
+        worker = extracted('juicevault.py','_player',dict(subprocess=subprocess,asyncio=asyncio,time=clock,secrets=secrets,os=os,
+            __package__='seek_fixture',discord=NS(FFmpegPCMAudio=lambda path,**kw:kw)))
         if pending:
             player.current[1] = {'id':'song','length':'2:00'}
             player.play_positions[1] = initial
@@ -78,12 +80,21 @@ class SeekTests(unittest.IsolatedAsyncioTestCase):
                 resumed = first
             else:
                 self.assertEqual(first[:2],(initial,paused))
-                target = await request(player,1,delta=delta,target_position=position)
+                if reconnect:
+                    player._request_seek = lambda gid, delta: request(player, gid, delta=delta)
+                    async def send(message): pass
+                    ctx = NS(guild=guild, author=NS(voice=voice), send=send)
+                    await extracted("juicevault.py", "reconnect_voice")(player, ctx)
+                    target = player.seek_targets[1]
+                else:
+                    target = await request(player,1,delta=delta,target_position=position)
                 expected = max(0,min(119.75,initial+delta if position is None else position))
                 self.assertEqual(target,expected)
                 resumed = await asyncio.wait_for(checkpoints.get(),1)
                 self.assertNotEqual(first[2],resumed[2],'a seek must create a new browser audio session')
             self.assertEqual(resumed[:2],(expected,paused))
+            self.assertEqual(joins, [2] if reconnect else [])
+            self.assertFalse(player._voice_rejoins)
             options = starts[-1]['before_options']
             if expected: self.assertIn(f'-ss {expected:.3f}',options)
             else: self.assertNotIn('-ss ',options)
@@ -94,7 +105,11 @@ class SeekTests(unittest.IsolatedAsyncioTestCase):
             player.stop_events[1].set()
             voice.stop()
             await asyncio.wait_for(task,2)
-            for file in logs: file.close()
+
+
+    async def test_reconnect_resumes_same_song_and_pause_state(self):
+        for paused in (False, True):
+            await self.playback(reconnect=True, paused=paused)
 
     async def test_forward_and_rewind_use_ffmpeg_target(self):
         for delta in (10,-10):

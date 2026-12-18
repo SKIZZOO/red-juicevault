@@ -87,3 +87,22 @@ class VoiceRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await skip(cog, 1))
         voice.stop_playing.assert_called_once()
         voice.stop.assert_not_called()
+
+    def test_voice_diagnostics_distinguish_mute_encryption_and_pcm(self):
+        status = extracted("juicevault.py", "_voice_output_status", {"time": NS(monotonic=lambda: 10)})
+        state = NS(mute=True, suppress=False, self_mute=False)
+        voice = NS(channel=NS(permissions_for=lambda member: NS(speak=True)),
+                   is_connected=lambda: True, is_playing=lambda: True, is_paused=lambda: False,
+                   _connection=NS(dave_protocol_version=1, can_encrypt=False),
+                   _jv_mixer=NS(frames_read=100, last_signal=None))
+        guild = NS(id=1, me=NS(voice=state), voice_client=voice)
+        cog = NS(get_guild_volume=lambda gid: 0)
+        self.assertIn("Server muted", status(cog, guild))
+        state.mute = False
+        self.assertIn("volume", status(cog, guild))
+        cog.get_guild_volume = lambda gid: 1
+        self.assertIn("encryption", status(cog, guild))
+        voice._connection.can_encrypt = True
+        self.assertIn("No recent signal", status(cog, guild))
+        voice._jv_mixer.last_signal = 9
+        self.assertIn("100 frames", status(cog, guild))

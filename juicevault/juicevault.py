@@ -7,6 +7,7 @@ import re
 import secrets
 import shutil
 import tempfile
+import subprocess
 from .account_client import AccountError
 from .network_safety import public_session, validate_media_url, MAX_MEDIA_BYTES, MEDIA_TIMEOUT_SECONDS
 import time
@@ -110,6 +111,7 @@ class JuiceVault(commands.Cog):
         self.seek_events = {}
         self.seek_targets = {}
         self.pause_after_seek = {}
+        self._voice_rejoins = set()
         self.play_positions = {}
         self.effects = {}
         self.loops = {}
@@ -209,7 +211,7 @@ class JuiceVault(commands.Cog):
                 if cur_track:
                     res_track = dict(cur_track)
                     res_track["_resume_position"] = cur_pos
-                    res_track["_resume_was_playing"] = bool(voice and (voice.is_playing() or not voice.is_paused()))
+                    res_track["_resume_was_playing"] = not (voice and voice.is_paused())
                     # Preserve local cached audio file so resume doesn't need to re-download
                     cur_file = self.current_files.get(gid)
                     if cur_file and os.path.isfile(cur_file):
@@ -1015,6 +1017,8 @@ class JuiceVault(commands.Cog):
         self.failure_counts.pop(guild_id, None)
         self.skip_counts.pop(guild_id, None)
         self.seek_events.pop(guild_id, None)
+        self._voice_rejoins.discard(guild_id)
+        self.pause_after_seek.pop(guild_id, None)
         self.seek_targets.pop(guild_id, None)
         self.play_positions.pop(guild_id, None)
         self.history_pos.pop(guild_id, None)
@@ -1076,6 +1080,14 @@ class JuiceVault(commands.Cog):
                         await asyncio.sleep(15)
                         continue
                 try:
+                    if gid in self._voice_rejoins:
+                        old = guild.voice_client
+                        if old:
+                            channel = old.channel or channel
+                            await old.disconnect(force=True)
+                        self._voice_rejoins.discard(gid)
+                        if stop.is_set() or self.tasks.get(gid) is not task:
+                            return
                     voice = await self._connect(guild, channel)
                 except Exception as exc:
                     self.last_error[gid] = f"Voice: {type(exc).__name__}: {exc}"
@@ -1158,14 +1170,12 @@ class JuiceVault(commands.Cog):
                 finished = asyncio.Event()
                 playback_error = {"value": None}
                 local_path = None
-                log_file = None
                 async def _start_playback_worker():
-                    nonlocal local_path, log_file, start_offset
+                    nonlocal local_path, start_offset
                     local_path = await self._download_track(track)
                     self.current_files[gid] = local_path
                     self.current_file_keys[gid] = str(track.get("id") or track.get("title") or "")
                     self.current_file_sessions[gid] = self.playback_ids[gid]
-                    log_file = tempfile.NamedTemporaryFile(mode="w+b", suffix=".juicevault-ffmpeg.log", delete=False)
 
                     def after(error, finished=finished, playback_error=playback_error, track=track):
                         if error:
@@ -1173,17 +1183,17 @@ class JuiceVault(commands.Cog):
                             print(f"[JuiceVault] playback worker error: {type(error).__name__}: {error}")
                         self.bot.loop.call_soon_threadsafe(finished.set)
 
-                    before = "-nostdin -probesize 32k -analyzeduration 0"
+                    before = "-nostdin"
                     clip_start = track.get("_clip_start")
                     if clip_start is not None and not track.get("_is_pre_sliced", False):
                         start_offset = max(0.0, float(clip_start))
                     if start_offset > 0.05:
-                        before = f"-nostdin -ss {start_offset:.3f} -probesize 32k -analyzeduration 0"
+                        before = f"-nostdin -ss {start_offset:.3f}"
                     effect = self.effects.get(gid, "none")
-                    options = f"-vn -af {self._effect_filter(effect)}"
+                    options = f"-map 0:a:0 -vn -af {self._effect_filter(effect)}"
                     if track.get("_clip_duration"):
                         options += f" -t {float(track['_clip_duration']):.3f}"
-                    source = discord.FFmpegPCMAudio(local_path, executable=self._ffmpeg_executable(), before_options=before, options=options, stderr=log_file)
+                    source = discord.FFmpegPCMAudio(local_path, executable=self._ffmpeg_executable(), before_options=before, options=options, stderr=subprocess.DEVNULL)
                     try:
                         from .voice_recognition import DuckingAudioSource
                         guild_vol = self.get_guild_volume(gid)
@@ -1194,8 +1204,13 @@ class JuiceVault(commands.Cog):
                         play_source = source
                         if hasattr(source, "volume"):
                             source.volume = self.get_guild_volume(gid)
-                    await self._wait_for_voice_idle(voice)
-                    voice.play(play_source, after=after)
+                    try:
+                        await self._wait_for_voice_idle(voice)
+                        voice.play(play_source, after=after)
+                    except (Exception, asyncio.CancelledError):
+                        voice._jv_mixer = None
+                        await asyncio.to_thread(play_source.cleanup)
+                        raise
                     voice._jv_started_at = time.monotonic()
                     self.play_positions[gid] = start_offset
                     self.playback_ready[gid] = True
@@ -1216,11 +1231,6 @@ class JuiceVault(commands.Cog):
                     t_title = self._track_text(track)
                     print(f"[JuiceVault] ⚠️ Track '{t_title}' did not start/continue within 30s. Skipping to next track!")
                     self.last_error[gid] = f"Timeout (>30s): {t_title}"
-                    if log_file:
-                        try:
-                            log_file.close()
-                        except OSError:
-                            pass
                     self.current_files.pop(gid, None)
                     self._remove_file(local_path)
                     skip_msg = f"⚠️ Piesa **{t_title}** nu a pornit în 30s ➔ Skip automat la următoarea piesă! ⏭️"
@@ -1237,11 +1247,6 @@ class JuiceVault(commands.Cog):
                     continue
                 except Exception as exc:
                     self.last_error[gid] = f"Playback: {type(exc).__name__}: {exc}"
-                    if log_file:
-                        try:
-                            log_file.close()
-                        except OSError:
-                            pass
                     self.current_files.pop(gid, None)
                     self._remove_file(local_path)
                     is_resumed_track = bool(track.get("_resume_position") is not None or track.get("_jv_seek_copy"))
@@ -1268,7 +1273,7 @@ class JuiceVault(commands.Cog):
                 explicit_skip = skip.is_set() or (skip_task in done)
                 self.playback_ready[gid] = False
                 explicit_seek = seek.is_set() or (seek_task in done)
-                completed = bool(not explicit_skip and not explicit_seek and not stop.is_set() and (finish_task in done))
+                completed = bool(playback_error["value"] is None and not explicit_skip and not explicit_seek and not stop.is_set() and (finish_task in done))
                 track_dur = self._parse_duration(track.get("length"))
                 started = getattr(voice, "_jv_started_at", None)
                 if completed and track_dur and track_dur > 0:
@@ -1292,12 +1297,6 @@ class JuiceVault(commands.Cog):
                     await self._wait_for_voice_idle(voice)
                 if hasattr(voice, "_jv_mixer"):
                     voice._jv_mixer = None
-                if log_file:
-                    try:
-                        log_file.flush()
-                        log_file.close()
-                    except OSError:
-                        pass
                 if not explicit_seek:
                     self.current_files.pop(gid, None)
                     if not hasattr(self, "_last_played_files"):
@@ -1351,6 +1350,8 @@ class JuiceVault(commands.Cog):
                 if playback_error["value"] is not None:
                     self.failure_counts[gid] = self.failure_counts.get(gid, 0) + 1
                     err = playback_error["value"]
+                    track.pop("_cached_file", None)
+                    track["_skip_cache"] = True
                     print(f"[JuiceVault] playback worker error on {self._track_text(track)}: {err}")
                     self.last_error[gid] = f"Playback: {err}"
                     retries = track.get("_retry_count", 0) + 1
@@ -2607,6 +2608,63 @@ class JuiceVault(commands.Cog):
         self.failure_counts[ctx.guild.id] = 0
         await ctx.send(f"🔄 Refresh — `{len(filtered)}` tracks in `{category}`.")
 
+    @jv.command(name="reconnect")
+    @commands.cooldown(1, 20, commands.BucketType.guild)
+    async def reconnect_voice(self, ctx):
+        """Rejoin Discord voice and resume this song without clearing the queue."""
+        guild = ctx.guild
+        voice = guild.voice_client
+        if not voice or not voice.is_connected():
+            await ctx.send("No voice connection. Join a voice channel and use jv start.")
+            return
+        if getattr(ctx.author.voice, "channel", None) != voice.channel and not (
+            ctx.author.guild_permissions.manage_guild or await self.bot.is_owner(ctx.author)
+        ):
+            await ctx.send("Join my voice channel to reconnect playback.")
+            return
+        gid = guild.id
+        if gid in self._voice_rejoins or gid not in self.tasks or self.skip_events[gid].is_set():
+            await ctx.send("Wait for the current player action to finish.")
+            return
+        target = await self._request_seek(gid, delta=0)
+        if target is None:
+            await ctx.send("Wait for a song to start, then try again.")
+            return
+        self._voice_rejoins.add(gid)
+        await ctx.send(f"Reconnecting Discord voice at {int(target)}s. Keeping the queue.")
+
+    def _voice_output_status(self, guild):
+        voice = guild.voice_client
+        if not voice or not voice.is_connected():
+            return "Disconnected"
+        member = guild.me
+        state = member.voice
+        if state and state.mute:
+            return "Server muted. Ask a moderator to unmute the bot."
+        if state and state.suppress:
+            return "Stage audience. Invite the bot to speak."
+        if state and state.self_mute:
+            return "Self-muted. Try jv reconnect."
+        if not voice.channel.permissions_for(member).speak:
+            return "Missing Speak permission in this channel."
+        if self.get_guild_volume(guild.id) == 0:
+            return "Muted by player volume. Use jv volume 50."
+        if voice.is_paused():
+            return "Paused. Press Play to resume."
+        if not voice.is_playing():
+            return "Waiting for playback"
+        connection = getattr(voice, "_connection", None)
+        if getattr(connection, "dave_protocol_version", 0) and not getattr(connection, "can_encrypt", True):
+            return "Waiting for Discord voice encryption. If this persists, try jv reconnect."
+        mixer = getattr(voice, "_jv_mixer", None)
+        if not hasattr(mixer, "frames_read"):
+            return "Playing (signal unknown)"
+        if not mixer.frames_read:
+            return "Waiting for the first audio frame"
+        if mixer.last_signal is None or time.monotonic() - mixer.last_signal > 3:
+            return "No recent signal from the mixer. Try jv skip."
+        return f"Audio at mixer ({mixer.frames_read} frames)."
+
     @jv.command(name="status")
     async def status(self, ctx):
         gid = ctx.guild.id
@@ -2619,12 +2677,20 @@ class JuiceVault(commands.Cog):
         lines = [
             f"**Player:** {'ON' if gid in self.tasks else 'OFF'}",
             f"**Voice:** {voice.channel.name if voice and voice.is_connected() else 'not connected'}",
+            f"**Discord output:** {self._voice_output_status(ctx.guild)}",
+            f"**Volume:** {self.get_guild_volume(gid):.0%}",
             f"**Category:** `{category}`",
             f"**Now Playing:** {self._track_text(current) if current else 'nothing'}",
             f"**Queue:** `{queue_size}`",
             f"**Requested:** `{manual_size}`",
             f"**Effect:** `{self.effects.get(gid, 'none')}`",
         ]
+        if voice and voice.is_connected() and voice.is_playing() and hasattr(voice, "sequence"):
+            first = voice.sequence
+            await asyncio.sleep(0.4)
+            if voice is ctx.guild.voice_client and voice.is_playing():
+                attempts = (voice.sequence - first) % 65536
+                lines.append(f"**Voice packets attempted in 400 ms:** {attempts}")
         if error:
             lines.append(f"**Last Error:** `{error}`")
         await ctx.send("\n".join(lines))

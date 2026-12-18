@@ -1002,6 +1002,8 @@ class DuckingAudioSource(discord.AudioSource):
     def __init__(self, main_source, initial_volume: float = 1.0):
         super().__init__()
         self.main_source = main_source
+        self.frames_read = 0
+        self.last_signal = None
         self.overlay_source = None
         self.overlay_queue = collections.deque()
         self._lock = threading.Lock()
@@ -1056,12 +1058,20 @@ class DuckingAudioSource(discord.AudioSource):
             return (self.overlay_source is not None) or bool(self.overlay_queue)
 
     def read(self) -> bytes:
-        music_data = b''
-        if self.main_source:
-            try:
-                music_data = self.main_source.read()
-            except Exception:
-                music_data = b''
+        frame = self._read_mixed()
+        if frame:
+            self.frames_read += 1
+            if frame.count(0) != len(frame):
+                self.last_signal = time.monotonic()
+        return frame
+
+    def _read_mixed(self):
+        music_data = self.main_source.read() if self.main_source else b""
+        if self.main_source and not music_data:
+            # discord.py only checks the outer AudioSource for FFmpeg failures.
+            error = getattr(self.main_source, "_current_error", None)
+            if error or not self.frames_read:
+                raise RuntimeError("FFmpeg failed to decode music" if error else "No audio frames decoded")
 
         with self._lock:
             if not self.overlay_source and self.overlay_queue:
